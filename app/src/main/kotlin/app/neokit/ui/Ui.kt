@@ -44,7 +44,23 @@ object Lang {
 abstract class BaseActivity : Activity() {
     val app get() = application as NeoKitApp
     lateinit var ui: UiBuilder
-    private val nightListener: (Boolean) -> Unit = { render() }
+    private val nightListener: (Boolean) -> Unit = { rerender() }
+
+    /** Rebuild after day/night switch, keeping the scroll position. */
+    fun rerender() {
+        val y = scrollView()?.scrollY ?: 0
+        render()
+        scrollView()?.let { sv -> sv.post { sv.scrollTo(0, y) } }
+    }
+
+    private fun scrollView(): ScrollView? {
+        fun find(v: View): ScrollView? = when (v) {
+            is ScrollView -> v
+            is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+            else -> null
+        }
+        return find(window.decorView)
+    }
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Lang.wrap(newBase))
 
@@ -239,15 +255,17 @@ class UiBuilder(val act: Activity) {
     fun choice(parent: ViewGroup, label: String, options: List<Pair<String, String>>, current: String, onChange: (String) -> Unit) {
         val idx = options.indexOfFirst { it.first == current }.coerceAtLeast(0)
         val v = row(parent, label, options.getOrNull(idx)?.second ?: current)
+        var cur = current
         (v.parent as View).apply {
             minimumHeight = dp(52)
             isClickable = true
             setOnClickListener {
                 AlertDialog.Builder(act).setTitle(label)
-                    .setSingleChoiceItems(options.map { it.second }.toTypedArray(), options.indexOfFirst { it.first == current }) { d, which ->
+                    .setSingleChoiceItems(options.map { it.second }.toTypedArray(), options.indexOfFirst { it.first == cur }) { d, which ->
                         d.dismiss()
+                        cur = options[which].first
                         v.text = options[which].second
-                        onChange(options[which].first)
+                        onChange(cur)
                     }.setNegativeButton(android.R.string.cancel, null).show()
             }
         }

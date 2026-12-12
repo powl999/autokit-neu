@@ -186,6 +186,7 @@ void VideoDecoder::submit(const uint8_t* data, size_t len, int w, int h, uint32_
     stats().add(S_VIDEO_BYTES, int64_t(len));
     bool idr, sps;
     nalTypes(data, len, &idr, &sps);
+    if (idr) LOGI("video: IDR len=%u sps=%d", len, int(sps));  // rare with AA (~1 per minute)
     std::lock_guard<std::mutex> l(mu_);
     if (!firstVideo_) {
         firstVideo_ = true;

@@ -300,6 +300,7 @@ void AudioEngine::onPacket(const uint8_t* p, uint32_t len) {
         }
         if (role >= 0) {
             if (on) typeRole_[audioType] = role;
+            else if (typeRole_[audioType] == role) typeRole_[audioType] = audioType == 2 ? R_NAVI : R_MEDIA;  // back to default
             roles_[role].active = on != 0;
             if (ev_) ev_(EV_AUDIO_ROLE, role, on, nullptr);
         }

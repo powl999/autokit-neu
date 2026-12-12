@@ -109,7 +109,7 @@ class SettingsActivity : BaseActivity() {
         ui.switch(c, getString(R.string.set_sync_night), st.syncNightToPhone) { st.syncNightToPhone = it }
         ui.choice(c, getString(R.string.set_effects), listOf("auto" to getString(R.string.fx_auto, getString(levelName(Glass.autoLevel(this)))),
             "off" to getString(R.string.fx_off), "reduced" to getString(R.string.fx_reduced), "full" to getString(R.string.fx_full)), st.effectLevel) {
-            st.effectLevel = it; render()
+            st.effectLevel = it; rerender()
         }
         ui.switch(c, getString(R.string.set_immersive), st.immersive) { st.immersive = it }
         ui.switch(c, getString(R.string.set_keep_screen_on), st.keepScreenOn) { st.keepScreenOn = it }
