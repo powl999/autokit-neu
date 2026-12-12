@@ -171,3 +171,12 @@ Beim Verbinden startet Android Auto auf dem Handy die Musik-App (Spotify) automa
 | Ende-zu-Ende-Latenz (Handy → Radio-Bild) | **nicht gemessen** | – |
 
 Gilt für das Tablet über die PC-Brücke (USB → PC → adb → Tablet), nicht für das ESSGOO-Radio mit direkt angestecktem Dongle.
+
+## Android Auto am Handy (Log des Handys während Verbindung über Dongle, 12.12.)
+
+| Aussage | Quelle | Sicherheit |
+|---|---|---|
+| Dongle meldet sich bei AA als `manufacturer=AutoBox, model=Universal, headUnitProtocolVersion=1.1, headUnitMake=f1x, headUnitModel=OpenAuto Autoapp` | [T] Handy-Logcat (GH.WIRELESS.SETUP) | bestätigt |
+| AA lehnt Template-Apps ohne Play-Store ab: `CAR.VALIDATOR Package DENIED; failed all other checks [in.melo]` (2× = Melo Screen + Full screen), obwohl laut Paul „Unbekannte Quellen“ an ist; Melos Medien-Teil wird angenommen; Template-Apps aus dem Play Store (Blitzer.de, Wetter) erscheinen | [T] | bestätigt; Ursache (Kopfgerät-Kennung vs. Entwickler-Kopfgerät DHU) **offen** |
+| Tag/Nacht: AA steht auf „car“ und liest den Tag/Nacht-Sensor des Dongles (`night=false`) | [T] | bestätigt → erklärt, warum der Nacht-Befehl der App keine sichtbare Wirkung hatte |
+| Fahrsperre (Listen in Spotify) tritt am Prüfstand nicht auf (12 Wischer) | [T] | bestätigt; wie der Fahrzustand im Auto entsteht: **offen** |
