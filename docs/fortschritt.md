@@ -132,3 +132,21 @@ Folge für die App: Profilvorschlag = genau die Bildschirmfläche; die App schne
 - Am Prüfstand nicht nachstellbar (keine Sperre im Stand; Fahren lässt sich per Shell nicht simulieren).
 - Dongle meldet AA die Sensoren Fahrzustand, Tag/Nacht, Ort (protokoll.md). Kein Schalter eingebaut, solange die Ursache nicht gemessen ist.
 - Werkzeug für die Messung im Auto: `tools/phone_aa_log.sh start` (zu Hause, Handy per WLAN-adb) → fahren, Sperre auslösen → `tools/phone_aa_log.sh pull` (holt das Log, löscht es am Handy, filtert Fahrzustand-Zeilen nach `driving.txt`). start/pull am Handy getestet; der PID-basierte Stopp ist ungetestet (Handy danach nicht mehr erreichbar).
+
+## Phase 9 – Launcher-Optimierung (12.12.2026)
+Ist-Stand vorher: `docs/launcher-ist.md`. Alles **gebaut und kompiliert, Logik unit-getestet (54 Tests grün),
+aber auf keinem Gerät gelaufen**: K30-Tablet nicht erreichbar (USB-Port meldet defektes Kabel, kein WLAN-adb),
+kein Emulator auf dem PC (kein KVM/System-Image). Nichts davon wurde im Emulator getestet.
+
+| Teil | Umgesetzt | Getestet |
+|---|---|---|
+| 9a Seitenwechsel | Kantenzone am Griff, Leiste, Tastenaktionen Nächste/Vorherige Seite, Hardware-Layer bei Animation, kein Neuaufbau bei Rückkehr, Statusschritte, AA-Flächen-Check, Bildzeit- und Startzeitmessung in Diagnose/Export | Unit-Tests (Bildzeit-Auswertung, Seitenfolge); Gerät: nein |
+| 9b DSP | Probe Stufe 1→2→3, Ergebnis in Diagnose/Einstellungen/Klang-Seite, `AppWindowView`, `BackBar` zurück auf Klang-Seite, DSP-Auswahl aus App-Liste | nein |
+| 9c Tacho | Analog/Digital/Minimal, Einstellung + Langdruck, gespeichert, Tag/Nacht + Effektstufe, ≤ 30/s nur bei Änderung | Unit-Test `RedrawGate`; Optik: nein |
+| 9d App-Liste | async Laden, Live-Reaktion auf (De-)Installation, Favoriten oben + sortierbar (Langdruck-Menü), Ausblenden + Wieder-Einblenden in Einstellungen, einheitliche gecachte Symbole | Unit-Tests Favoriten/Ausblenden; Gerät: nein |
+
+Am Radio zu testen: Wischen/Kantenzone bei laufendem AA (Bild/Ton laufen weiter?), Bildzeiten in Diagnose
+(Startbildschirm), Startzeit vorher/nachher (Vergleichswert vor Phase 9 fehlt – ohne Gerät nicht messbar),
+DSP-Probe (welche Stufe), Rück-Leiste (Overlay-Recht nötig), Tacho-Designs bei Fahrt, Symbol-Optik, App
+installieren/deinstallieren während die Seite offen ist, Lenkradtaste mit Aktion „Nächste Startseite“ belegen.
+DSP-Stufe: noch keine gewählt; erwartet Stufe 3 (API 28, fremde System-App).

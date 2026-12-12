@@ -19,5 +19,7 @@ class NeoKitApp : Application() {
         AppLog.init(this)
         AppLog.verbose = settings.logVerbose
         Night.init(this, settings)
+        app.neokit.ui.EmbedProbe.init(this)
+        app.neokit.core.AppCatalog.init(this)
     }
 }

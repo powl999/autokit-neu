@@ -14,6 +14,8 @@ import app.neokit.R
 import app.neokit.audio.MicCapture
 import app.neokit.audio.MicTest
 import app.neokit.core.AppLog
+import app.neokit.core.AppCatalog
+import app.neokit.logic.AppLists
 import app.neokit.core.DeviceInfo
 import app.neokit.link.DongleState
 import app.neokit.link.LinkService
@@ -152,6 +154,28 @@ class SettingsActivity : BaseActivity() {
         ui.buttonRow(c, getString(R.string.btn_wallpaper_pick) to { pickWallpaper() },
             getString(R.string.btn_wallpaper_clear) to { st.wallpaperUri = ""; Wallpaper.forget(); rerender() })
         ui.text(getString(R.string.hint_wallpaper), 14f, dim = true).also { c.addView(it) }
+
+        // Home screen pages: DSP app (chosen from the installed apps), speedometer, hidden apps
+        c = ui.card(col, getString(R.string.sec_launcher))
+        val apps = AppCatalog.dspCandidates(this, st.dspPackage)
+        ui.choice(c, getString(R.string.set_dsp_app), listOf("" to getString(R.string.dsp_not_chosen)) +
+            apps.map { it.pkg to "${it.label} (${it.pkg})" }, st.dspPackage) { st.dspPackage = it; rerender() }
+        ui.row(c, getString(R.string.embed_stage, ""), EmbedProbe.summary())
+        AppCatalog.dsp(this, st.dspPackage)?.let { dsp ->
+            ui.button(c, getString(R.string.btn_embed_test)) { EmbedProbe.run(this, dsp) { rerender() } }
+        }
+        ui.choice(c, getString(R.string.set_gauge), GaugeDesigns.ids.map {
+            it to getString(when (it) { "digital" -> R.string.gauge_digital; "minimal" -> R.string.gauge_minimal; else -> R.string.gauge_analog })
+        }, st.gaugeDesign) { st.gaugeDesign = it }
+        c.addView(ui.text(getString(R.string.hint_gauge), 14f, dim = true))
+        val hidden = AppLists.parse(st.hiddenApps)
+        ui.row(c, getString(R.string.set_hidden_apps), if (hidden.isEmpty()) getString(R.string.hidden_none) else "${hidden.size}")
+        hidden.forEach { pkg ->
+            val label = AppCatalog.find(this, pkg)?.label ?: pkg
+            ui.button(c, "$label  ✕") { st.hiddenApps = AppLists.join(hidden - pkg); rerender() }
+        }
+        if (hidden.isNotEmpty()) c.addView(ui.text(getString(R.string.hidden_hint), 14f, dim = true))
+        c.addView(ui.text(getString(R.string.hint_pages_aa), 14f, dim = true))
 
         // Start
         c = ui.card(col, getString(R.string.sec_start))

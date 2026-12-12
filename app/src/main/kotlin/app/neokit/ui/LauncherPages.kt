@@ -21,6 +21,7 @@ import android.view.View.MeasureSpec
 import app.neokit.NeoKitApp
 import app.neokit.R
 import app.neokit.core.AppCatalog
+import app.neokit.logic.AppLists
 import app.neokit.core.GpsMeter
 import app.neokit.link.DongleState
 import java.text.SimpleDateFormat
@@ -43,6 +44,7 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
     private val volumeBars = ArrayList<VolumeBar>()
     private val mediaViews = ArrayList<TextView>()
     private val gauges = ArrayList<GaugeView>()
+    private val embedded = ArrayList<AppWindowView>()
     private val backdrops = ArrayList<Backdrop>()
     private var dashRows: Array<TextView> = emptyArray()
     private var dashStatus: TextView? = null
@@ -51,6 +53,7 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
     /** Forget live views (before the pages are rebuilt). */
     fun clear() {
         clockViews.clear(); dateViews.clear(); speedViews.clear(); nightButtons.clear(); volumeBars.clear()
+        embedded.forEach { it.release() }; embedded.clear()
         mediaViews.clear(); gauges.clear(); backdrops.clear(); dashRows = emptyArray(); dashStatus = null; dock = null
     }
 
@@ -314,8 +317,13 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
         val app = AppCatalog.dsp(act, settings.dspPackage)
         val open = banner(intArrayOf(Hue.VIOLET, Hue.PINK), IconView.SLIDERS, act.getString(R.string.dsp_open), app?.label ?: "") { openDsp() }
         open.setOnLongClickListener { chooseDsp(open); true }
-        dsp.addView(open, LinearLayout.LayoutParams(-1, -1))
-        dsp.addView(ui.text(if (app == null) act.getString(R.string.dsp_none) else act.getString(R.string.dsp_hint), 13f, dim = true),
+        if (app != null && EmbedProbe.stage(app.pkg) == EmbedProbe.Stage.VIRTUAL_DISPLAY) {
+            // stage 1: the DSP app itself as a window in the page
+            dsp.addView(AppWindowView(act, app).also { embedded += it }, LinearLayout.LayoutParams(-1, ui.dp(320)))
+        } else dsp.addView(open, LinearLayout.LayoutParams(-1, -1))
+        val stageText = if (app == null) act.getString(R.string.dsp_none) else act.getString(R.string.dsp_hint) + "\n" +
+            act.getString(R.string.embed_stage, EmbedProbe.summary())
+        dsp.addView(ui.text(stageText, 13f, dim = true),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(6) })
 
         val music = card(col, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
@@ -339,13 +347,39 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
             act.getString(R.string.btn_home_choice) to { act.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) })
     }
 
+    /** Opens the DSP app by the stage the embedding test found (EmbedProbe); tests first if needed. */
     private fun openDsp() {
         val a = AppCatalog.dsp(act, settings.dspPackage)
-        if (a == null) { Toast.makeText(act, act.getString(R.string.dsp_none), Toast.LENGTH_LONG).show(); return }
-        if (!AppCatalog.open(act, a)) Toast.makeText(act, act.getString(R.string.app_start_failed), Toast.LENGTH_LONG).show()
+        if (a == null) { chooseDsp(null); return }
+        when (EmbedProbe.stage(a.pkg)) {
+            EmbedProbe.Stage.UNTESTED -> {
+                Toast.makeText(act, act.getString(R.string.embed_testing), Toast.LENGTH_LONG).show()
+                EmbedProbe.run(act, a) { (act as? MainActivity)?.rebuildLauncher(); openDsp() }
+            }
+            EmbedProbe.Stage.VIRTUAL_DISPLAY -> (act as? MainActivity)?.rebuildLauncher()   // shown inside the page
+            EmbedProbe.Stage.FREEFORM -> openFreeform(a)
+            EmbedProbe.Stage.FALLBACK -> {
+                if (!AppCatalog.open(act, a)) Toast.makeText(act, act.getString(R.string.app_start_failed), Toast.LENGTH_LONG).show()
+                else BackBar.show(act, app.neokit.logic.Pages.SOUND)
+            }
+        }
     }
 
-    private fun chooseDsp(button: LinearLayout) {
+    /** Stage 2: the DSP app in a freeform window over the content part of the page. */
+    private fun openFreeform(a: AppCatalog.App) {
+        val i = act.packageManager.getLaunchIntentForPackage(a.pkg) ?: return
+        val dm = act.resources.displayMetrics
+        val bounds = android.graphics.Rect(ui.dp(24), ui.dp(110), dm.widthPixels - ui.dp(24), dm.heightPixels - ui.dp(90))
+        val o = android.app.ActivityOptions.makeBasic().setLaunchBounds(bounds)
+        runCatching {
+            // windowing mode 5 = freeform (hidden API, reflection)
+            android.app.ActivityOptions::class.java.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType).invoke(o, 5)
+        }
+        runCatching { act.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), o.toBundle()) }
+            .onFailure { AppCatalog.open(act, a); BackBar.show(act, app.neokit.logic.Pages.SOUND) }
+    }
+
+    fun chooseDsp(button: LinearLayout?) {
         val apps = AppCatalog.dspCandidates(act, settings.dspPackage)
         if (apps.isEmpty()) return
         val chosen = apps.firstOrNull { it.pkg == settings.dspPackage }
@@ -354,27 +388,38 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
                 d.dismiss()
                 settings.dspPackage = apps[which].pkg
                 (act as? MainActivity)?.rebuildLauncher()
-                AppCatalog.open(act, apps[which])
+                openDsp()
             }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
     // ---------------------------------------------------------------- Apps
+    private fun favs() = AppLists.parse(settings.favouriteApps)
+    private fun hidden() = AppLists.parse(settings.hiddenApps)
+
+    /** List comes from the background load; until then a short note, the page is rebuilt when it arrives. */
     fun apps(): View = shell(Hue.apps) { col ->
-        val all = AppCatalog.launchable(act)
-        val favs = settings.favouriteApps.split('|').filter { it.isNotEmpty() }
-        if (favs.isNotEmpty()) {
+        val all = AppCatalog.cached()
+        if (all == null) {
+            col.addView(ui.text(act.getString(R.string.apps_loading), 16f, dim = true))
+            return@shell
+        }
+        val pkgs = all.map { it.pkg }
+        val byPkg = all.associateBy { it.pkg }
+        val favList = AppLists.favourites(pkgs, favs(), hidden())
+        if (favList.isNotEmpty()) {
             val f = card(col, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 0 })
             heading(f, IconView.STAR, Hue.ORANGE, act.getString(R.string.sec_favourites))
-            grid(f, favs.mapNotNull { p -> all.firstOrNull { it.pkg == p } })
+            grid(f, favList.mapNotNull { byPkg[it] }, inFavs = true)
         }
         col.addView(ui.text(act.getString(R.string.fav_hint), 14f, dim = true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
-        val a = card(col, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
-        heading(a, IconView.GRID, Hue.TEAL, act.getString(R.string.sec_all_apps))
-        grid(a, all)
+        val c = card(col, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
+        heading(c, IconView.GRID, Hue.TEAL, act.getString(R.string.sec_all_apps))
+        grid(c, AppLists.visible(pkgs, hidden()).mapNotNull { byPkg[it] }, inFavs = false)
     }
 
-    private fun grid(parent: LinearLayout, apps: List<AppCatalog.App>) {
+    private fun grid(parent: LinearLayout, apps: List<AppCatalog.App>, inFavs: Boolean) {
         val perRow = maxOf(3, (act.resources.displayMetrics.widthPixels - ui.dp(100)) / ui.dp(124))
+        val iconPx = ui.dp(58)
         var row: LinearLayout? = null
         var n = 0
         fun newRow() {
@@ -390,11 +435,15 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
                 setPadding(ui.dp(6), ui.dp(10), ui.dp(6), ui.dp(10))
                 isClickable = true; isFocusable = true; isLongClickable = true
                 setOnClickListener { if (!AppCatalog.open(act, a)) Toast.makeText(act, R.string.app_start_failed, Toast.LENGTH_LONG).show() }
-                setOnLongClickListener { toggleFavourite(a); true }
+                setOnLongClickListener { appMenu(a, inFavs); true }
             }
-            val dr = AppCatalog.icon(act, a)
-            val iv: View = if (settings.glassIcons) GlassIconView(act, dr, 58) else ImageView(act).apply { setImageDrawable(dr) }
-            cell.addView(iv, LinearLayout.LayoutParams(ui.dp(58), ui.dp(58)))
+            // icon rendered once to tile size in the background, then cached (memory + disk)
+            val tile = settings.glassIcons
+            val iv = ImageView(act)
+            val cached = AppCatalog.iconBitmap(a, iconPx, tile)
+            if (cached != null) iv.setImageBitmap(cached)
+            else AppCatalog.iconAsync(a, iconPx, tile) { b -> iv.setImageBitmap(b) }
+            cell.addView(iv, LinearLayout.LayoutParams(iconPx, iconPx))
             cell.addView(ui.text(a.label, 14f).apply { gravity = Gravity.CENTER; maxLines = 2 }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(2) })
             row!!.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { if (n > 0) leftMargin = ui.dp(8) })
             if (++n == perRow) newRow()
@@ -403,13 +452,34 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
         while (n in 1 until perRow) { row!!.addView(View(act), LinearLayout.LayoutParams(0, 1, 1f).apply { leftMargin = ui.dp(8) }); n++ }
     }
 
-    private fun toggleFavourite(a: AppCatalog.App) {
-        val favs = settings.favouriteApps.split('|').filter { it.isNotEmpty() }.toMutableList()
-        val add = a.pkg !in favs
-        if (add) favs += a.pkg else favs -= a.pkg
-        app.neokit.core.AppLog.i("launcher", "${if (add) "favourite +" else "favourite -"} ${a.pkg}")
-        settings.favouriteApps = favs.joinToString("|")
-        (act as? MainActivity)?.rebuildLauncher()
+    /** Long press on an app: favourite on/off, move within the favourites, hide. */
+    private fun appMenu(a: AppCatalog.App, inFavs: Boolean) {
+        val f = favs()
+        val isFav = a.pkg in f
+        val items = ArrayList<Pair<String, () -> Unit>>()
+        items += act.getString(if (isFav) R.string.menu_fav_remove else R.string.menu_fav_add) to { saveFavs(AppLists.toggle(f, a.pkg)) }
+        if (isFav && inFavs) {
+            val i = f.indexOf(a.pkg)
+            if (i > 0) {
+                items += act.getString(R.string.menu_move_first) to { saveFavs(AppLists.move(f, a.pkg, -f.size)) }
+                items += act.getString(R.string.menu_move_left) to { saveFavs(AppLists.move(f, a.pkg, -1)) }
+            }
+            if (i < f.size - 1) items += act.getString(R.string.menu_move_right) to { saveFavs(AppLists.move(f, a.pkg, 1)) }
+        }
+        if (AppLists.canHide(a.pkg, act.packageName)) items += act.getString(R.string.menu_hide) to {
+            settings.hiddenApps = AppLists.join(AppLists.toggle(hidden(), a.pkg))
+            app.neokit.core.AppLog.i("launcher", "hidden + ${a.pkg}")
+            (act as? MainActivity)?.rebuildPage(app.neokit.logic.Pages.APPS)
+        }
+        AlertDialog.Builder(act).setTitle(a.label)
+            .setItems(items.map { it.first }.toTypedArray()) { _, w -> items[w].second() }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun saveFavs(l: List<String>) {
+        settings.favouriteApps = AppLists.join(l)
+        app.neokit.core.AppLog.i("launcher", "favourites: ${settings.favouriteApps}")
+        (act as? MainActivity)?.rebuildPage(app.neokit.logic.Pages.APPS)
     }
 
     // ---------------------------------------------------------------- Speed
@@ -424,7 +494,7 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
         }
         val r = side(col).apply { layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { topMargin = 0 } }
         val gc = card(r, LinearLayout.LayoutParams(0, -1, 1.15f)).apply { gravity = Gravity.CENTER_VERTICAL }
-        val g = GaugeView(act)
+        val g = GaugeView(act, settings.gaugeDesign) { id -> settings.gaugeDesign = id; app.neokit.core.AppLog.i("launcher", "gauge design $id") }
         gc.addView(g, LinearLayout.LayoutParams(ui.dp(300), ui.dp(300)).apply { gravity = Gravity.CENTER })
         gauges += g
         val dc = card(r, LinearLayout.LayoutParams(0, -1, 1f).apply { leftMargin = ui.dp(12) })

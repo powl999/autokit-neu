@@ -2,43 +2,133 @@ package app.neokit.core
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.content.pm.LauncherApps
+import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
+import android.util.LruCache
+import java.io.File
 import java.util.Locale
+import java.util.concurrent.Executors
 
-/** The radio's other apps, for the launcher pages. */
+/**
+ * The radio's other apps for the launcher pages. The list loads in the background and is kept;
+ * installing or removing an app reloads it and tells the listeners. Icons are rendered once to the
+ * tile size ([IconRenderer]), cached in memory and on disk (smooth scrolling on the radio).
+ */
 object AppCatalog {
     class App(val pkg: String, val cls: String, val label: String) {
         override fun toString() = label
     }
 
-    private var icons = HashMap<String, Drawable>()
-    private var cache: List<App>? = null
-    private var cacheFor: String? = null
+    private lateinit var appCtx: Context
+    private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "neokit-apps").apply { priority = Thread.MIN_PRIORITY } }
+    private val main = Handler(Looper.getMainLooper())
+    @Volatile private var cache: List<App>? = null
+    private val listeners = ArrayList<() -> Unit>()
+    private val bitmaps = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
 
-    /** Apps with a launcher icon, alphabetically, without NeoKit itself. */
-    fun launchable(ctx: Context): List<App> {
+    fun init(ctx: Context) {
+        appCtx = ctx.applicationContext
+        runCatching {
+            ctx.getSystemService(LauncherApps::class.java).registerCallback(object : LauncherApps.Callback() {
+                override fun onPackageRemoved(p: String, u: UserHandle) = changed(p)
+                override fun onPackageAdded(p: String, u: UserHandle) = changed(p)
+                override fun onPackageChanged(p: String, u: UserHandle) = changed(p)
+                override fun onPackagesAvailable(p: Array<out String>, u: UserHandle, r: Boolean) = changed(null)
+                override fun onPackagesUnavailable(p: Array<out String>, u: UserHandle, r: Boolean) = changed(null)
+            }, main)
+        }.onFailure { AppLog.w("launcher", "no package callback", it) }
+        loadAsync()
+    }
+
+    private fun changed(pkg: String?) {
+        AppLog.d("launcher", "apps changed: ${pkg ?: "several"}")
+        if (pkg != null) dropIcon(pkg)
+        loadAsync()
+    }
+
+    /** Called on the main thread after each (re)load. Returns the remover. */
+    fun observe(l: () -> Unit): () -> Unit { listeners += l; return { listeners -= l } }
+
+    fun loadAsync() {
+        io.execute {
+            val t = System.nanoTime()
+            val list = query(appCtx)
+            AppLog.d("launcher", "app list ${list.size} in ${(System.nanoTime() - t) / 1_000_000} ms")
+            main.post { cache = list; listeners.toList().forEach { it() } }
+        }
+    }
+
+    /** Current list or null while the first load is still running. Never blocks. */
+    fun cached(): List<App>? = cache
+
+    /** Synchronous list (settings screens); uses the cache when there is one. */
+    fun launchable(ctx: Context): List<App> = cache ?: query(ctx).also { cache = it }
+
+    private fun query(ctx: Context): List<App> {
         val pm = ctx.packageManager
-        val list = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        return pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .filter { it.activityInfo.packageName != ctx.packageName && it.activityInfo.exported }
             .map { App(it.activityInfo.packageName, it.activityInfo.name, it.loadLabel(pm).toString()) }
             .distinctBy { it.pkg }
             .sortedBy { it.label.lowercase(Locale.getDefault()) }
-        cache = list
-        cacheFor = ctx.packageName
-        return list
     }
 
     fun find(ctx: Context, pkg: String): App? = launchable(ctx).firstOrNull { it.pkg == pkg }
 
-    /** Icon on first use (kept; launcher pages are rebuilt on day/night switches). */
-    fun icon(ctx: Context, a: App): Drawable? {
-        if (!icons.containsKey(a.pkg)) runCatching {
-            val launch = ctx.packageManager.getLaunchIntentForPackage(a.pkg) ?: return null
-            val cmp = launch.component ?: return null
-            icons[a.pkg] = ctx.packageManager.getActivityInfo(cmp, 0).loadIcon(ctx.packageManager)
+    /** Raw icon (dialogs, renderer). */
+    fun icon(ctx: Context, a: App): Drawable? = runCatching {
+        val cmp = ctx.packageManager.getLaunchIntentForPackage(a.pkg)?.component ?: android.content.ComponentName(a.pkg, a.cls)
+        ctx.packageManager.getActivityInfo(cmp, 0).loadIcon(ctx.packageManager)
+    }.getOrNull()
+
+    private fun key(a: App, px: Int, tile: Boolean) = "${a.pkg}@$px${if (tile) "t" else "p"}"
+
+    /** Rendered icon from memory, or null (then [iconAsync] renders it). */
+    fun iconBitmap(a: App, px: Int, tile: Boolean): Bitmap? = bitmaps.get(key(a, px, tile))
+
+    /** Renders (or reads from the disk cache) in the background, [done] on the main thread. */
+    fun iconAsync(a: App, px: Int, tile: Boolean, done: (Bitmap) -> Unit) {
+        io.execute {
+            val k = key(a, px, tile)
+            val b = bitmaps.get(k)
+                ?: (readDisk(a, k) ?: IconRenderer.render(appCtx, a, icon(appCtx, a), px, tile).also { writeDisk(a, k, it) })
+                    .also { bitmaps.put(k, it) }
+            main.post { done(b) }
         }
-        return icons[a.pkg]
+    }
+
+    private fun version(a: App): Long = runCatching {
+        val pi = appCtx.packageManager.getPackageInfo(a.pkg, 0)
+        if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
+    }.getOrDefault(0)
+
+    private fun iconDir() = File(appCtx.cacheDir, "icons")
+    private fun diskFile(a: App, k: String) = File(iconDir(), "${k}_${version(a)}.png")
+
+    private fun readDisk(a: App, k: String): Bitmap? = runCatching {
+        val f = diskFile(a, k)
+        if (f.exists()) android.graphics.BitmapFactory.decodeFile(f.path) else null
+    }.getOrNull()
+
+    private fun writeDisk(a: App, k: String, b: Bitmap) {
+        runCatching {
+            val f = diskFile(a, k)
+            f.parentFile?.mkdirs()
+            f.parentFile?.listFiles { x -> x.name.startsWith(k + "_") }?.forEach { it.delete() }   // older versions
+            f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    private fun dropIcon(pkg: String) {
+        bitmaps.snapshot().keys.filter { it.startsWith("$pkg@") }.forEach { bitmaps.remove(it) }
+        runCatching { iconDir().listFiles { x -> x.name.startsWith("$pkg@") }?.forEach { it.delete() } }
     }
 
     /** Starts the app's launcher activity; false if the radio refuses. */
@@ -52,28 +142,18 @@ object AppCatalog {
         false
     }
 
-    /**
-     * The radio's DSP / sound settings app. These units ship with a fixed system app for it (e.g.
-     * `com.tw.eq` on MT8163 radios, `com.ts.set.dsp` on Junsun); its settings live in the car's
-     * MCU, so NeoKit can only open it, not embed it.
-     */
-    fun dsp(ctx: Context, chosen: String): App? {
-        val all = launchable(ctx)
-        if (chosen.isNotEmpty()) all.firstOrNull { it.pkg == chosen }?.let { return it }
-        for (pkg in listOf("com.tw.eq", "com.ts.set.dsp", "com.android.dsp")) all.firstOrNull { it.pkg == pkg }?.let { return it }
-        return all.firstOrNull { looksLikeDsp(it) }
-    }
+    /** The DSP app the user chose in the settings; nothing is assumed. */
+    fun dsp(ctx: Context, chosen: String): App? =
+        if (chosen.isEmpty()) null else launchable(ctx).firstOrNull { it.pkg == chosen }
 
-    /** Apps that could be the DSP app: chosen first, then by name. */
-    fun dspCandidates(ctx: Context, chosen: String): List<App> {
-        val all = launchable(ctx)
-        return all.sortedWith(compareByDescending<App> { it.pkg == chosen }.thenByDescending { looksLikeDsp(it) })
-    }
+    /** All apps for the DSP choice; names that look like a DSP/equaliser come first (order only). */
+    fun dspCandidates(ctx: Context, chosen: String): List<App> =
+        launchable(ctx).sortedWith(compareByDescending<App> { it.pkg == chosen }.thenByDescending { looksLikeDsp(it) })
 
-    private fun looksLikeDsp(a: App): Boolean {
+    fun looksLikeDsp(a: App): Boolean {
         val l = a.label.lowercase(Locale.ROOT)
         val p = a.pkg.lowercase(Locale.ROOT)
         return l == "dsp" || l == "eq" || l.contains("dsp") || l.contains("equalizer") || l.contains("klang") ||
-            p.contains(".dsp") || p.endsWith(".eq")
+            l.contains("sound") || p.contains(".dsp") || p.endsWith(".eq")
     }
 }

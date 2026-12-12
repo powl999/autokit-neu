@@ -41,10 +41,14 @@ class Settings(ctx: Context) {
     var keepScreenOn by bool(true)
     var launcherMode by bool(false)
     // Launcher pages
-    /** Package of the radio's sound/DSP app on the "Klang" page; empty = found automatically (AppCatalog.dsp). */
+    /** Package of the radio's sound/DSP app on the "Klang" page; empty = not chosen yet (settings, list of installed apps). */
     var dspPackage by str("")
     /** Packages on top of the "Apps" page, separated by '|'. */
     var favouriteApps by str("")
+    /** Packages hidden from the "Apps" page, separated by '|'. */
+    var hiddenApps by str("")
+    /** Speedometer design: analog, digital, minimal (GaugeDesigns). */
+    var gaugeDesign by str("analog")
     var autostart by bool(true)
     var syncNightToPhone by bool(true)
     // Design

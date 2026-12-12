@@ -62,3 +62,29 @@ Offene Punkte aus dem Auftrag, selbst entschieden. Jede Entscheidung mit Grund; 
 - **Hersteller-Broadcasts für Lenkradtasten** (ESSGOO/FYT/Microntek-Namen in `KeyRouter`) sind nicht verifiziert; der Anlernmodus zeigt, was wirklich ankommt, und eigene Broadcast-Aktionen können ergänzt werden.
 - **AA-Layout-Schwelle** (schmal/breit): nicht gemessen, daher keine automatische DPI-Anpassung dafür.
 - Phase 7 (Dongle-Einstellungen/Firmware) und Phase 8 (CarPlay) nur auf Pauls Ansage.
+
+## Launcher-Optimierung (Phase 9)
+- **Seitenwechsel über laufendem AA:** Kantenzone statt Wischen über das Bild. Der vorhandene Griff links
+  (28×96 dp) ist die Zone: Tippen = Menü, Ziehen vom Griff weg (> 48 dp, waagrecht oder senkrecht) = nächste
+  Seite. Alles außerhalb geht unverändert an AA, also kein Fehlbedienen von AA durch Wischen. Ohne Wischen:
+  sichtbare Leiste unten (auf allen Seiten außer über dem Live-Bild), Menü-Knöpfe und neue Tastenaktionen
+  „Nächste/Vorherige Startseite“ (Lenkrad, umlaufend). Eine untere Seitenleiste über AA wurde verworfen: sie
+  hätte AA-Bedienelemente unten verdeckt oder die Fläche verkleinert.
+- **AA-Fläche:** Overlays verkleinern das Bild nie; `checkArea` vergleicht Fenster mit echter Displaygröße
+  und Profil und zeigt Abweichungen (z. B. sichtbare Statusleiste) in der Diagnose.
+- **Statusschritte:** „Dongle verbindet …“ / „Handy verbindet …“ + Zeile „Dongle ✓ · Handy … · Bild –“.
+- **Kein Neuaufbau bei jeder Rückkehr:** Seiten werden nur neu gebaut, wenn sich ein Design-Schlüssel ändert
+  (Tag/Nacht, Effekte, Akzent, Hintergrund, Sprache, Tacho, DSP, Favoriten/Ausgeblendet). Favoriten/Ausblenden
+  bauen nur die App-Seite neu.
+- **Messung:** Bildzeiten 450 ms ab jedem Seitenwechsel (Choreographer), ruckelig = > 1,5 Bildperioden der
+  echten Bildrate (Radio 51,6 Hz). Startzeit = Prozessstart bis erster Frame des Startbildschirms.
+- **DSP:** Stufen 1–3 testet die App selbst (siehe dsp-einbettung.md). Keine festen Paketnamen mehr; ohne
+  Auswahl fragt die DSP-Karte nach der App.
+- **Tacho:** Schnittstelle `GaugeDesign`, drei Klassen (Analog, Digital, Minimal) in einer Canvas-View,
+  `RedrawGate` (nur bei Wertänderung, ≤ 30/s, nicht wenn unsichtbar). Leuchten (Blur-Maske/Schatten) nur bei
+  Effektstufe „voll“.
+- **Symbole:** einheitliche abgerundete Quadrat-Maske; adaptive Icons mit eigenem Hintergrund, alte Icons auf
+  Kachel in aufgehellter Eigenfarbe, fehlende als Monogramm. Einmal auf Zielgröße gerendert, Cache im Speicher
+  (8 MB) und als PNG im Cache-Ordner (je App-Version). Icon-Packs: weggelassen – keine Pakete auf dem Radio
+  bekannt, Aufwand (appfilter.xml parsen) nicht „billig“.
+- **Ausblenden:** NeoKit und `com.android.settings` nie ausblendbar (`AppLists.canHide`).
