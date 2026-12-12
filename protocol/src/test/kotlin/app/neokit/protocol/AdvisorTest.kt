@@ -74,16 +74,32 @@ class PhoneConnectPolicyTest {
     fun atMostTwoResetsPerUnplugged() {
         val p = PhoneConnectPolicy()
         p.onInit()
-        // phone simply absent: never reset
+        // phone simply absent: at most the two resets, then never again
         repeat(5) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(it * 5_000L)) }
-        p.onUnplugged(100_000)
-        assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(101_000))
-        assertEquals(PhoneConnectPolicy.Action.ResetDongle(15_000), p.onNotFound(106_000))
+        assertEquals(PhoneConnectPolicy.Action.ResetDongle(30_000), p.onNotFound(25_000))
         p.onInit()
-        repeat(5) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(125_000L + it * 5_000)) }
-        assertEquals(PhoneConnectPolicy.Action.ResetDongle(30_000), p.onNotFound(150_000))
+        repeat(5) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(50_000L + it * 5_000L)) }
+        assertEquals(PhoneConnectPolicy.Action.ResetDongle(45_000), p.onNotFound(75_000))
         p.onInit()
-        repeat(20) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(185_000L + it * 5_000)) }
+        repeat(20) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(120_000L + it * 5_000L)) }
+
+        val r = PhoneConnectPolicy()
+        r.onUnplugged(100_000)
+        assertEquals(PhoneConnectPolicy.Action.Retry(5_000), r.onNotFound(101_000))
+        assertEquals(PhoneConnectPolicy.Action.ResetDongle(30_000), r.onNotFound(106_000))
+        r.onInit()
+        repeat(5) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), r.onNotFound(125_000L + it * 5_000)) }
+        assertEquals(PhoneConnectPolicy.Action.ResetDongle(45_000), r.onNotFound(150_000))
+        r.onInit()
+        repeat(20) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), r.onNotFound(185_000L + it * 5_000)) }
+    }
+
+    @Test
+    fun resetWithoutSeenUnplugged() {
+        val p = PhoneConnectPolicy()
+        p.onInit()
+        repeat(5) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(it * 5_000L)) }
+        assertEquals(PhoneConnectPolicy.Action.ResetDongle(30_000), p.onNotFound(25_000))
     }
 
     @Test
@@ -92,7 +108,7 @@ class PhoneConnectPolicyTest {
         p.onOwnReset(0)
         p.onInit()
         repeat(5) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(20_000L + it * 5_000)) }
-        assertEquals(PhoneConnectPolicy.Action.ResetDongle(30_000), p.onNotFound(45_000))
+        assertEquals(PhoneConnectPolicy.Action.ResetDongle(45_000), p.onNotFound(45_000))
     }
 
     @Test

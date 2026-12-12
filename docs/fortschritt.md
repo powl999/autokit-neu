@@ -34,11 +34,13 @@ Testgeräte: Linux-PC mit Dongle (pyusb), Tablet Rebecco K30 (Android 15, Unisoc
 |---|---|---|
 | Nativer Link (Parser, Resync, Heartbeat) | ✅ | Mock (Socket) und echter Dongle über PC-Brücke (Socket) |
 | usbdevfs-Bulk direkt am Android-USB | 🟡 | **Radio (MT8163, Android 13), 12.12. 13:08:** Dongle öffnen, Initialisierung, alle Antworten, Handy finden und `Plugged` klappen (0 Resyncs, 0 USB-Fehler). **Kein Bild**: Handy steckte, aber Phase 7/Video blieben aus (3×) – Ursache offen, siehe protokoll.md „Handy verbunden, aber kein Bild“ |
-| „Handy verbunden, aber kein Bild“: Erkennung, Neustart auf 2,4 GHz, sonst Dongle-Reset (`StallPolicy`) | 🟡 | 7 Unit-Tests; Mock 6/6. Am echten Dongle ungetestet (Dongle nach 14:38 nicht mehr am PC) |
+| „Handy verbunden, aber kein Bild“: Erkennung und Dongle-Reset (`StallPolicy`) | ✅/🟡 | 4 Unit-Tests; am echten Dongle über die Brücke mit verkürzter Wartezeit: Reset, 30 s Pause, Handy gefunden, Bild 38 s nach dem Hänger (`tools/out/stall-e10`). Die 30-s-Wartezeit selbst wurde nicht abgewartet; ein echter Hänger (wie am Radio) wurde am PC nicht erzeugt |
+| Dongle-Reset: 30 s statt 15 s allein lassen; Dongle-Reset auch nach 6× `deviceNotFound` ohne gesehenes `Unplugged` | 🟡 | 15 s zu kurz und 30 s ausreichend je 1× gemessen; die zweite Regel griff am echten Dongle 1× (`stall-e7`), ihr Erfolg wurde nicht aufgezeichnet |
+| Normalfall mit dem neuen Build am echten Dongle (Brücke) | ✅ | `tests/e2e/app_bridge.sh`: 6/6 PASS (15:05, 15:15), Bild 6,6–7,5 s nach App-Start |
 | Neues Handy-Profil auf derselben Verbindung: Zustand geht wieder auf „Streaming“ (sonst blieb „Handy verbunden, warte auf Bild“ stehen, obwohl Bild kam) | 🟡 | nativ gemeldet, Mock-Test; am echten Dongle ungetestet |
 | Zustandsautomat mit Backoff, Stille-Timeout, Permission, Ereignis-Warteschlange | ✅ | 9 Unit-Tests; Echtbetrieb über Brücke |
 | App-Neustart bei verbundenem Handy | ✅ | 3× über Brücke: Bild nach ~1,8 s, Handy bleibt verbunden |
-| Wiederverbindung nach Auflösungswechsel (Dongle-Reset) | ✅ | über Brücke: Bild 27 s nach Profilwechsel; Unit-Tests für die Regel „max. 1 Reset je Abbruch“ |
+| Wiederverbindung nach Auflösungswechsel (Dongle-Reset) | ✅/🟡 | über Brücke: Bild 27 s nach Profilwechsel (bei 15 s Pause); Unit-Tests für die Regel „max. 1 Reset je Abbruch“. Seit 12.12. 15:15 dauert die Pause 30 s → rund 42 s, mit der neuen Dauer nicht neu gemessen |
 | USB ohne Popup (device_filter), USB-Freigabe nach Dongle-Neuanmeldung | 🟡 | implementiert; am echten Android-USB ungetestet |
 | BOOT_COMPLETED / Autostart | 🟡 | Empfang auf K30 beobachtet (Android 15 schickt ihn beim ersten Start nach Installation); echter Neustart ungetestet |
 | Bevorzugtes Handy | ⬜ | Mechanismus des Dongles unbekannt (siehe entscheidungen.md) |

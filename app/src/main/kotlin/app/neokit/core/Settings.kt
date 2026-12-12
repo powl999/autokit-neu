@@ -48,8 +48,6 @@ class Settings(ctx: Context) {
     var bridgePort by int(7788)
     var boxName by str("NeoKit")
     var wifi5g by bool(true)
-    /** No picture over 5 GHz -> sessions start on 2.4 GHz, until the 5 GHz switch is changed (StallPolicy). */
-    var bandFallback24g by bool(false)
     var rightHandDrive by bool(false)
     var preferredPhone by str("")             // BT MAC, empty = dongle decides
     var silenceTimeoutS by int(0)             // 0 = off (dongle silence is normal when idle, see docs)

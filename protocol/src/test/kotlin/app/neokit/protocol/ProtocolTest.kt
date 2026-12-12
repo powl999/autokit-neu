@@ -294,36 +294,13 @@ class LinkStateMachineTest {
 class StallPolicyTest {
     private val p = StallPolicy()
 
-    @Test fun firstStallSwitchesBandLaterOnesOnlyReset() {
-        p.start(setting24g = false)
-        assertIs<StallPolicy.Decision.Use24g>(p.stalled())
-        assertTrue(p.use24g)
-        assertIs<StallPolicy.Decision.Reset>(p.stalled())
-        assertIs<StallPolicy.Decision.Reset>(p.stalled())
-    }
-
-    @Test fun neverForces5GhzWhen24IsSet() {
-        p.start(setting24g = true)
-        assertIs<StallPolicy.Decision.Reset>(p.stalled())
-        assertTrue(p.use24g)
-    }
-
-    @Test fun serviceStartAppliesTheSettingAgain() {
-        p.start(setting24g = false)
-        p.stalled()
-        p.start(setting24g = false)
-        assertEquals(false, p.use24g)
-    }
-
     @Test fun plugWithoutPictureCountsOnlyWhenItLasted() {
-        p.start(setting24g = false)
         p.onPlugged(1_000)
         assertEquals(false, p.onUnplugged(9_000))   // 8 s: let the dongle retry by itself
         assertEquals(true, p.onUnplugged(11_000))
     }
 
     @Test fun threeShortPlugsWithoutPictureInARowCount() {
-        p.start(setting24g = false)
         p.onPlugged(1_000)
         assertEquals(false, p.onUnplugged(6_000))
         p.onPlugged(20_000)
@@ -333,7 +310,6 @@ class StallPolicyTest {
     }
 
     @Test fun pictureClearsTheFailedPlugCounter() {
-        p.start(setting24g = false)
         p.onPlugged(1_000)
         p.onUnplugged(6_000)
         p.onPlugged(20_000)
@@ -345,7 +321,6 @@ class StallPolicyTest {
     }
 
     @Test fun pictureEndsTheWatch() {
-        p.start(setting24g = false)
         p.onPlugged(1_000)
         p.onVideo()
         assertEquals(false, p.onUnplugged(60_000))

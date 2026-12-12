@@ -70,8 +70,11 @@ class LinkService : Service(), NativeLink.Listener {
         }
         private const val NOTIF_ID = 1
         private const val CHANNEL = "link"
-        /** Host absence that makes the dongle re-enumerate (measured ~9 s until it drops off USB). */
-        const val DONGLE_RESET_HOLD_MS = 15_000L
+        /**
+         * Host absence for a dongle reset. The dongle drops off USB after ~9 s, but that alone is not
+         * enough: after 15 s it answered deviceNotFound six times (12.12. 15:11); ~29 s worked.
+         */
+        const val DONGLE_RESET_HOLD_MS = 30_000L
         /** No picture this long after the phone plugged (StallPolicy) = stalled. */
         const val STALL_MS = 30_000L
         /** Test hook (debug builds): shorter stall time for this process. */
@@ -120,9 +123,6 @@ class LinkService : Service(), NativeLink.Listener {
         tx = Handler(HandlerThread("link-tx").apply { start() }.looper)
         val silence = app.settings.silenceTimeoutS * 1000L
         sm = LinkStateMachine({ SystemClock.elapsedRealtime() }, silenceTimeoutMs = silence)
-        val s = app.settings
-        stallPolicy.start(!s.wifi5g || s.bandFallback24g)
-        DongleState.bandAuto24g = s.bandFallback24g
         NativeLink.listener = this
         uiSurface = pendingSurface
         val f = IntentFilter().apply {
@@ -301,7 +301,7 @@ class LinkService : Service(), NativeLink.Listener {
         val s = app.settings
         val base = SessionConfig(
             nightMode = Night.isNight, rightHandDrive = s.rightHandDrive,
-            wifi5g = s.wifi5g && !stallPolicy.use24g,
+            wifi5g = s.wifi5g,
             micSource = if (s.micSource == "box") SessionConfig.MicSource.BOX else SessionConfig.MicSource.CAR,
             boxName = s.boxName,
         )
@@ -348,7 +348,7 @@ class LinkService : Service(), NativeLink.Listener {
         val ms = if (debugStallMs > 0) debugStallMs else STALL_MS
         val r = Runnable {
             stallTimer = null
-            if (sm.state is State.PhoneConnected) recover("no picture ${ms / 1000} s after the phone plugged")
+            if (sm.state is State.PhoneConnected) recover("no picture ${(ms + 500) / 1000} s after the phone plugged")
         }
         stallTimer = r
         h.postDelayed(r, ms)
@@ -364,18 +364,11 @@ class LinkService : Service(), NativeLink.Listener {
         cancelStallTimer()
     }
 
-    /** First stall: dongle restart on the other band. Later stalls: dongle reset only (StallPolicy). */
+    /** Stalled (StallPolicy): stay away from the dongle so it resets, then start over. The Wi-Fi band stays as set. */
     private fun recover(why: String) {
         if (!sm.isOpen()) return
         cancelStallTimer()
-        val reason = when (stallPolicy.stalled()) {
-            StallPolicy.Decision.Use24g -> {
-                app.settings.bandFallback24g = true
-                DongleState.bandAuto24g = true
-                "$why: dongle restart on 2.4 GHz"
-            }
-            StallPolicy.Decision.Reset -> "$why: dongle reset"
-        }
+        val reason = "$why: dongle reset"
         AppLog.w("link", "stalled: $reason")
         DongleState.lastError = reason
         cancelConnectTimer()
@@ -475,7 +468,7 @@ class LinkService : Service(), NativeLink.Listener {
                             is PhoneConnectPolicy.Action.Retry -> scheduleConnect(a.delayMs)
                             is PhoneConnectPolicy.Action.ResetDongle -> {
                                 cancelConnectTimer()
-                                dispatch(Event.ResetDongle("phone not found after session drop: dongle reset", a.holdMs))
+                                dispatch(Event.ResetDongle("phone not found: dongle reset", a.holdMs))
                             }
                         }
                     }

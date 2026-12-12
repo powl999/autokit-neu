@@ -67,11 +67,9 @@
     <string name="tr_mock">Simulated dongle (test)</string>
     <string name="set_wifi5g">Wi-Fi 5 GHz</string>
     <string name="hint_restart">Applies after reconnect</string>
-    <string name="hint_band_fallback">Currently on 2.4 GHz: no picture arrived over 5 GHz. Toggle to start with 5 GHz again.</string>
     <string name="band_24g">2.4 GHz</string>
     <string name="band_5g">5 GHz</string>
     <string name="band_channel">channel %1$d</string>
-    <string name="band_auto">automatic instead of 5 GHz</string>
     <string name="set_rhd">Right-hand drive</string>
     <string name="set_preferred_phone">Preferred phone</string>
     <string name="phone_auto">Automatic (dongle decides)</string>
