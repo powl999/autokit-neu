@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_desc">Forwards steering-wheel keys to NeoKit even when the app is in the background. NeoKit does not read screen content.</string>
+    <string name="notif_channel">Connection</string>
+    <string name="yes">yes</string>
+    <string name="no">no</string>
+    <string name="version">Version</string>
+    <string name="estimated">(estimated)</string>
+    <string name="recommended">Recommended</string>
+    <string name="state_starting">Starting …</string>
+    <string name="state_stopped">Stopped</string>
+    <string name="state_no_dongle">No dongle found</string>
+    <string name="state_permission">USB permission missing</string>
+    <string name="state_waiting_phone">Waiting for phone …</string>
+    <string name="state_phone_connected">Phone connected, waiting for picture</string>
+    <string name="state_streaming">Android Auto running</string>
+    <string name="state_backoff">Retrying (%1$d): %2$s</string>
+    <string name="detail_phone">Phone: %1$s %2$s</string>
+    <string name="detail_dongle">Dongle: %1$s, firmware %2$s</string>
+    <string name="detail_transport">Transport: %1$s</string>
+    <string name="btn_settings">Settings</string>
+    <string name="btn_profiles">Profiles</string>
+    <string name="btn_diagnose">Diagnostics</string>
+    <string name="btn_info">Info</string>
+    <string name="btn_apps">Apps</string>
+    <string name="btn_back_to_picture">Back to picture</string>
+    <string name="btn_usb_permission">Request USB permission again</string>
+    <string name="btn_detect">Detect</string>
+    <string name="btn_activate">Activate</string>
+    <string name="btn_edit">Edit</string>
+    <string name="btn_delete">Delete</string>
+    <string name="btn_new_profile">New profile</string>
+    <string name="btn_export">Export</string>
+    <string name="btn_export_downloads">To Downloads</string>
+    <string name="btn_reconnect">Reconnect</string>
+    <string name="btn_keyframe">Request keyframe</string>
+    <string name="btn_reset_stats">Reset counters</string>
+    <string name="btn_mic_test">Test microphone (3 s)</string>
+    <string name="btn_key_learn">Learn keys</string>
+    <string name="btn_accessibility">Open accessibility settings</string>
+    <string name="btn_overlay">Grant permission</string>
+    <string name="btn_add_broadcast">Add broadcast action</string>
+    <string name="btn_defaults">Defaults</string>
+    <string name="title_settings">Settings</string>
+    <string name="title_profiles">Profiles</string>
+    <string name="title_diagnose">Diagnostics</string>
+    <string name="title_info">Device info</string>
+    <string name="title_keys">Steering-wheel keys</string>
+    <string name="sec_connection">Connection</string>
+    <string name="sec_video">Video</string>
+    <string name="sec_audio">Audio</string>
+    <string name="sec_mic">Microphone</string>
+    <string name="sec_keys">Keys</string>
+    <string name="sec_ui">Interface</string>
+    <string name="sec_start">Startup</string>
+    <string name="sec_diag">Diagnostics</string>
+    <string name="sec_display">Display</string>
+    <string name="sec_link">Link</string>
+    <string name="sec_marks">Time marks (ms since process start)</string>
+    <string name="sec_actions">Actions</string>
+    <string name="sec_log">Log (newest first)</string>
+    <string name="sec_seen">Recently received</string>
+    <string name="sec_mapping">Mapping</string>
+    <string name="set_transport">Transport</string>
+    <string name="tr_usb">USB dongle</string>
+    <string name="tr_bridge">PC bridge (test)</string>
+    <string name="tr_mock">Simulated dongle (test)</string>
+    <string name="set_wifi5g">Wi-Fi 5 GHz</string>
+    <string name="hint_restart">Applies after reconnect</string>
+    <string name="set_rhd">Right-hand drive</string>
+    <string name="set_preferred_phone">Preferred phone</string>
+    <string name="phone_auto">Automatic (dongle decides)</string>
+    <string name="hint_preferred_phone">Note: how the dongle picks a specific phone is not confirmed yet; the choice is stored but currently only logged.</string>
+    <string name="set_box_name">Dongle name</string>
+    <string name="set_decoder">Decoder</string>
+    <string name="decoder_auto">Automatic</string>
+    <string name="set_low_latency">Low latency</string>
+    <string name="hint_low_latency">Decoder low-latency mode if available</string>
+    <string name="set_touch">Touch</string>
+    <string name="touch_single">Single (1 finger)</string>
+    <string name="touch_multi">Multi-touch</string>
+    <string name="vol_media">Media volume</string>
+    <string name="vol_navi">Navigation volume</string>
+    <string name="vol_assistant">Assistant volume</string>
+    <string name="vol_call">Call volume</string>
+    <string name="vol_alert">Alert volume</string>
+    <string name="set_duck">Duck music to</string>
+    <string name="set_prebuffer">Audio buffer</string>
+    <string name="set_follow_dongle_vol">Follow phone volume</string>
+    <string name="hint_follow_dongle_vol">Uses the volume field in audio packets</string>
+    <string name="set_force_audiotrack">Force AudioTrack</string>
+    <string name="hint_force_audiotrack">If AAudio crackles on the radio</string>
+    <string name="set_mic_source">Microphone source</string>
+    <string name="mic_car">Radio microphone</string>
+    <string name="mic_box">Dongle microphone</string>
+    <string name="set_aec">Echo cancellation</string>
+    <string name="set_ns">Noise suppression</string>
+    <string name="set_agc">Automatic gain control</string>
+    <string name="set_mic_gain">Microphone gain</string>
+    <string name="mic_effects_available">Available effects</string>
+    <string name="mic_level">Level</string>
+    <string name="mic_test_running">Recording, please speak …</string>
+    <string name="mic_test_done">Playback done (effects: %1$s)</string>
+    <string name="hint_accessibility">Only needed if keys should work in the background.</string>
+    <string name="set_language">Language</string>
+    <string name="lang_system">System</string>
+    <string name="set_theme">Theme</string>
+    <string name="theme_auto">Automatic</string>
+    <string name="theme_day">Day</string>
+    <string name="theme_night">Night</string>
+    <string name="set_night_source">Detect night by</string>
+    <string name="ns_auto">Automatic</string>
+    <string name="ns_sensor">Light sensor</string>
+    <string name="ns_time">Time</string>
+    <string name="ns_system">System night mode</string>
+    <string name="set_day_start">Day from</string>
+    <string name="set_night_start">Night from</string>
+    <string name="set_sync_night">Send night mode to phone</string>
+    <string name="set_effects">Glass effects</string>
+    <string name="fx_auto">Automatic (%1$s)</string>
+    <string name="fx_off">Off</string>
+    <string name="fx_reduced">Reduced</string>
+    <string name="fx_full">Full</string>
+    <string name="set_immersive">Full screen</string>
+    <string name="set_keep_screen_on">Keep screen on</string>
+    <string name="set_autostart">Start on boot</string>
+    <string name="hint_autostart">Starts the service after boot</string>
+    <string name="set_launcher">Launcher mode</string>
+    <string name="hint_launcher">NeoKit as the radio\'s home screen</string>
+    <string name="launcher_choose_manually">Please choose the home app in system settings.</string>
+    <string name="overlay_permission">Display over other apps</string>
+    <string name="set_verbose">Verbose log</string>
+    <string name="disp_size">Resolution</string>
+    <string name="disp_density">Density</string>
+    <string name="disp_refresh">Refresh rate</string>
+    <string name="disp_insets">System bars (px)</string>
+    <string name="disp_decoder_max">Decoder max.</string>
+    <string name="disp_weak">Weak device</string>
+    <string name="prof_video">Video</string>
+    <string name="prof_dpi">DPI</string>
+    <string name="prof_wide_dp">wide</string>
+    <string name="prof_margins">Margins (px)</string>
+    <string name="prof_aa_size">AA size</string>
+    <string name="prof_name">Name</string>
+    <string name="prof_width">Width</string>
+    <string name="prof_height">Height</string>
+    <string name="prof_aa_w">AA width (empty = off)</string>
+    <string name="prof_aa_h">AA height (empty = off)</string>
+    <string name="margin_left">Margin left</string>
+    <string name="margin_top">Margin top</string>
+    <string name="margin_right">Margin right</string>
+    <string name="margin_bottom">Margin bottom</string>
+    <string name="new_profile_name">New profile</string>
+    <string name="hint_profiles">The active profile sets the resolution, DPI and frame rate requested from the dongle. Changes reconnect.</string>
+    <string name="detect_title">Display %1$d x %2$d, %3$d dpi</string>
+    <string name="detected_name">Detected %1$dx%2$d @%3$d</string>
+    <string name="d_state">State</string>
+    <string name="d_transport">Transport</string>
+    <string name="d_usb">USB device</string>
+    <string name="d_firmware">Firmware</string>
+    <string name="d_phone">Phone</string>
+    <string name="d_phase">Phase</string>
+    <string name="d_last_cmd">Last command</string>
+    <string name="d_last_error">Last error</string>
+    <string name="d_rx">Received</string>
+    <string name="d_tx">Sent</string>
+    <string name="d_resync">Resyncs</string>
+    <string name="d_last_rx">Last data</string>
+    <string name="d_decoder">Decoder</string>
+    <string name="d_size">Picture size</string>
+    <string name="d_fps">Frames/s</string>
+    <string name="d_frames">Frames</string>
+    <string name="d_latency">Decode latency</string>
+    <string name="d_busy">Decoder load</string>
+    <string name="d_dec_errors">Decoder errors</string>
+    <string name="d_bitrate">Bitrate</string>
+    <string name="d_sinks">Outputs</string>
+    <string name="d_roles">Active</string>
+    <string name="d_audio_bytes">Audio data</string>
+    <string name="d_underruns">Underruns</string>
+    <string name="d_audio_lat">Audio buffer</string>
+    <string name="d_mic">Microphone</string>
+    <string name="export_no_picker">No file picker available, saving to Downloads.</string>
+    <string name="export_done">Saved: %1$s</string>
+    <string name="export_failed">Saving failed: %1$s</string>
+    <string name="export_downloads_old">On Android below 10 please use “Export”.</string>
+    <string name="hint_learn">Press a steering-wheel key. Each detected key appears below; tap it to assign an action. Keys that do not appear here do not reach NeoKit (see accessibility / broadcast).</string>
+    <string name="learn_waiting">Nothing received yet …</string>
+    <string name="confirm_defaults">Reset all mappings to defaults?</string>
+    <string name="note_portrait">Portrait display: profiles assume landscape.</string>
+    <string name="note_weak_cap">Weak device: video capped at %1$d x %2$d.</string>
+    <string name="note_proven_size">Default %1$d x %2$d: tested with the real dongle, scaled to the screen.</string>
+    <string name="note_dpi_lowered">DPI lowered from %1$d to %2$d so Android Auto uses the wide layout (from %3$d dp).</string>
+    <string name="note_too_small_for_wide">Screen too small for the wide Android Auto layout (from %1$d dp).</string>
+    <string name="note_threshold_unknown">Wide Android Auto layout threshold not measured yet: DPI follows the radio density.</string>
+    <string name="pn_auto">automatic</string>
+    <string name="pn_exact">exact fit (untested)</string>
+    <string name="pn_default160">Android default density</string>
+    <string name="pn_aa800">AA standard 800x480, small UI</string>
+    <string name="pn_aa720">AA standard 720p</string>
+    <string name="pn_aa720big">AA standard 720p, larger UI</string>
+    <string name="pn_aa1080">AA standard 1080p (untested)</string>
+    <string-array name="audio_roles">
+        <item>Media</item>
+        <item>Navigation</item>
+        <item>Assistant</item>
+        <item>Call</item>
+        <item>Alert</item>
+    </string-array>
+    <string-array name="key_actions">
+        <item>None</item>
+        <item>Next track</item>
+        <item>Previous track</item>
+        <item>Play/pause</item>
+        <item>Play</item>
+        <item>Pause</item>
+        <item>Voice assistant</item>
+        <item>Answer call</item>
+        <item>Hang up</item>
+        <item>Home</item>
+        <item>Back</item>
+        <item>Left</item>
+        <item>Right</item>
+        <item>Up</item>
+        <item>Down</item>
+        <item>Select</item>
+        <item>Toggle day/night</item>
+        <item>NeoKit menu</item>
+    </string-array>
+</resources>

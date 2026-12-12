@@ -1,0 +1,263 @@
+package app.neokit.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.usb.UsbManager
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import app.neokit.R
+import app.neokit.core.AppLog
+import app.neokit.core.DeviceInfo
+import app.neokit.core.Marks
+import app.neokit.link.DongleState
+import app.neokit.link.LinkService
+import app.neokit.protocol.DisplayAdvisor
+import app.neokit.protocol.LinkStateMachine.State
+import app.neokit.protocol.Outgoing
+
+/**
+ * Main screen: the projected Android Auto picture (SurfaceView, decoded natively) plus a light
+ * glass status panel while no picture is streaming. Touch goes straight to the dongle.
+ */
+class MainActivity : BaseActivity(), SurfaceHolder.Callback {
+    private lateinit var root: FrameLayout
+    private lateinit var videoFrame: FrameLayout
+    private lateinit var surfaceView: SurfaceView
+    private lateinit var overlay: FrameLayout
+    private lateinit var handle: View
+    private var stateText: TextView? = null
+    private var detailText: TextView? = null
+    private var menuOpen = false
+    private var unobserve: (() -> Unit)? = null
+    private var lastVideo = 0 to 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        ensureProfile()
+        buildRoot()
+        render()
+        handleIntent(intent)
+        LinkService.start(this, "activity")
+        askPermissions()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(i: Intent?) {
+        // test hook (debug builds only): adb shell am start ... --es transport mock|bridge|usb
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            i?.getStringExtra("transport")?.let { t ->
+                if (t != app.settings.transport) { app.settings.transport = t; LinkService.instance?.restartSession("test hook transport=$t") }
+            }
+            i?.getStringExtra("touch")?.let { app.settings.touchMode = it }
+        }
+        if (i?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+            AppLog.i("ui", "started by USB attach (permission granted by the system)")
+            LinkService.start(this, "attach")
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Marks.mark(Marks.M.ACTIVITY_VISIBLE)
+        unobserve = DongleState.observe { updateState() }
+    }
+
+    override fun onStop() {
+        unobserve?.invoke()
+        unobserve = null
+        super.onStop()
+    }
+
+    private fun askPermissions() {
+        val need = ArrayList<String>()
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) need += Manifest.permission.RECORD_AUDIO
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) need += Manifest.permission.POST_NOTIFICATIONS
+        if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 1)
+    }
+
+    /** First start: measure the display and store the suggested profile (the "Erkennen" logic). */
+    private fun ensureProfile() {
+        val s = app.settings
+        if (s.profiles().isNotEmpty()) return
+        val facts = DeviceInfo.displayFacts(this, s.immersive)
+        val sug = DisplayAdvisor.suggest(facts)
+        s.saveProfiles(listOf(sug.best))
+        s.activeProfile = sug.best.id
+        AppLog.i("ui", "first start: profile ${sug.best} from $facts; notes=${sug.notes}")
+    }
+
+    private fun buildRoot() {
+        root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
+        videoFrame = FrameLayout(this)
+        surfaceView = SurfaceView(this)
+        surfaceView.holder.addCallback(this)
+        surfaceView.setOnTouchListener { _, ev -> onVideoTouch(ev); true }
+        videoFrame.addView(surfaceView, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        root.addView(videoFrame, FrameLayout.LayoutParams(-1, -1))
+        overlay = FrameLayout(this)
+        root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        handle = View(this).apply {
+            setOnClickListener { menuOpen = true; updateState() }
+        }
+        root.addView(handle, FrameLayout.LayoutParams(ui.dp(28), ui.dp(96), Gravity.START or Gravity.CENTER_VERTICAL))
+        setContentView(root)
+        root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutVideo() }
+    }
+
+    override fun render() {
+        if (!::overlay.isInitialized) return
+        overlay.removeAllViews()
+        overlay.background = Glass.background(ui.level)
+        if (ui.level != Glass.Level.OFF) {
+            val deco = FrameLayout(this)
+            deco.addView(View(this).apply { background = Glass.blob(ui.p.blobA) },
+                FrameLayout.LayoutParams(ui.dp(520), ui.dp(520)).apply { leftMargin = -ui.dp(100); topMargin = -ui.dp(140) })
+            deco.addView(View(this).apply { background = Glass.blob(ui.p.blobB) },
+                FrameLayout.LayoutParams(ui.dp(560), ui.dp(560), Gravity.END or Gravity.BOTTOM).apply { rightMargin = -ui.dp(120); bottomMargin = -ui.dp(180) })
+            Glass.applyBlur(deco, ui.level)
+            overlay.addView(deco, FrameLayout.LayoutParams(-1, -1))
+        }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = Glass.panel(ui.level, ui.dpf(28))
+            setPadding(ui.dp(28), ui.dp(22), ui.dp(28), ui.dp(22))
+        }
+        col.addView(ui.text(getString(R.string.app_name), 15f, bold = true, dim = true))
+        stateText = ui.text("", 28f, bold = true)
+        col.addView(stateText)
+        detailText = ui.text("", 16f, dim = true)
+        col.addView(detailText, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(10) })
+        ui.buttonRow(col, getString(R.string.btn_settings) to { open(SettingsActivity::class.java) },
+            getString(R.string.btn_profiles) to { open(ProfilesActivity::class.java) })
+        ui.buttonRow(col, getString(R.string.btn_diagnose) to { open(DiagnoseActivity::class.java) },
+            getString(R.string.btn_info) to { open(InfoActivity::class.java) })
+        if (app.settings.launcherMode) ui.buttonRow(col, getString(R.string.btn_apps) to { open(AppsActivity::class.java) })
+        val back = ui.pill(getString(R.string.btn_back_to_picture), accent = true) { menuOpen = false; updateState() }
+        back.tag = "back"
+        col.addView(back, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
+        val retry = ui.pill(getString(R.string.btn_usb_permission)) { LinkService.instance?.restartSession("permission retry") }
+        retry.tag = "retry"
+        col.addView(retry, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
+        val w = minOf(resources.displayMetrics.widthPixels - ui.dp(48), ui.dp(560))
+        overlay.addView(col, FrameLayout.LayoutParams(w, -2, Gravity.CENTER))
+        handle.background = Glass.overlayPanel(ui.dpf(14))
+        handle.alpha = 0.35f
+        updateState()
+    }
+
+    private fun open(c: Class<*>) = startActivity(Intent(this, c))
+
+    private fun updateState() {
+        val st = DongleState.state
+        val streaming = st is State.Streaming
+        overlay.visibility = if (!streaming || menuOpen) View.VISIBLE else View.GONE
+        handle.visibility = if (streaming && !menuOpen) View.VISIBLE else View.GONE
+        // over live video the panel background must not hide the picture completely
+        overlay.background?.alpha = if (streaming) 140 else 255
+        stateText?.text = LinkService.stateText(this, st)
+        val d = StringBuilder()
+        if (DongleState.phoneName.isNotEmpty()) d.append(getString(R.string.detail_phone, DongleState.phoneName, DongleState.phoneModel)).append('\n')
+        if (DongleState.firmware.isNotEmpty()) d.append(getString(R.string.detail_dongle, DongleState.btName, DongleState.firmware)).append('\n')
+        if (DongleState.transport != "usb") d.append(getString(R.string.detail_transport, DongleState.transport)).append('\n')
+        if (DongleState.lastError.isNotEmpty() && st is State.Backoff) d.append(DongleState.lastError)
+        detailText?.text = d.toString().trim()
+        overlay.findViewWithTag<View>("back")?.visibility = if (streaming) View.VISIBLE else View.GONE
+        overlay.findViewWithTag<View>("retry")?.visibility = if (st == State.NeedPermission) View.VISIBLE else View.GONE
+        keepScreenOn(streaming && app.settings.keepScreenOn)
+        val v = DongleState.videoW to DongleState.videoH
+        if (v != lastVideo) { lastVideo = v; layoutVideo() }
+    }
+
+    /** Fit the video (aspect kept) into the screen minus the profile's safe-area margins. */
+    private fun layoutVideo() {
+        val prof = app.settings.currentProfile()
+        val vw = if (DongleState.videoW > 0) DongleState.videoW else prof?.width ?: 1280
+        val vh = if (DongleState.videoH > 0) DongleState.videoH else prof?.height ?: 720
+        val ml = prof?.marginLeft ?: 0; val mt = prof?.marginTop ?: 0
+        val mr = prof?.marginRight ?: 0; val mb = prof?.marginBottom ?: 0
+        val aw = root.width - ml - mr
+        val ah = root.height - mt - mb
+        if (aw <= 0 || ah <= 0) return
+        val scale = minOf(aw.toFloat() / vw, ah.toFloat() / vh)
+        val w = (vw * scale).toInt()
+        val h = (vh * scale).toInt()
+        val lp = surfaceView.layoutParams as FrameLayout.LayoutParams
+        if (lp.width == w && lp.height == h && videoFrame.paddingLeft == ml && videoFrame.paddingTop == mt) return
+        videoFrame.setPadding(ml, mt, mr, mb)
+        lp.width = w
+        lp.height = h
+        lp.gravity = Gravity.CENTER
+        surfaceView.layoutParams = lp
+    }
+
+    // ---------------------------------------------------------------- surface
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        LinkService.pendingSurface = holder.surface
+        LinkService.instance?.setUiSurface(holder.surface)
+    }
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        // must stop rendering into this surface before returning
+        LinkService.pendingSurface = null
+        LinkService.instance?.setUiSurface(null)
+    }
+
+    // ---------------------------------------------------------------- touch
+    private fun onVideoTouch(ev: MotionEvent) {
+        val svc = LinkService.instance ?: return
+        if (DongleState.state !is State.Streaming) return
+        val w = surfaceView.width.toFloat()
+        val h = surfaceView.height.toFloat()
+        if (w <= 0 || h <= 0) return
+        if (app.settings.touchMode == "multi") {
+            val n = ev.pointerCount
+            val xs = FloatArray(n) { ev.getX(it) / w }
+            val ys = FloatArray(n) { ev.getY(it) / h }
+            val ids = IntArray(n) { ev.getPointerId(it) }
+            val changed = ev.actionIndex
+            val acts = IntArray(n) { Outgoing.MultiAction.MOVE }
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> acts[changed] = Outgoing.MultiAction.DOWN
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> acts[changed] = Outgoing.MultiAction.UP
+            }
+            svc.sendAsync(Outgoing.multiTouch(xs, ys, acts, ids))
+        } else {
+            val action = when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> Outgoing.TouchAction.DOWN
+                MotionEvent.ACTION_MOVE -> Outgoing.TouchAction.MOVE
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> Outgoing.TouchAction.UP
+                else -> return
+            }
+            svc.sendAsync(Outgoing.touch(action, ev.getX(0) / w, ev.getY(0) / h))
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            when {
+                menuOpen -> { menuOpen = false; updateState() }
+                DongleState.state is State.Streaming -> { menuOpen = true; updateState() }
+                app.settings.launcherMode -> {}
+                else -> moveTaskToBack(true)
+            }
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+}

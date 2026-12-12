@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- looked up by name in ProfilesActivity -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/note_*,@string/pn_*" />

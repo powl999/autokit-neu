@@ -1,0 +1,169 @@
+package app.neokit.ui
+
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings as SysSettings
+import android.widget.TextView
+import android.widget.Toast
+import app.neokit.BuildConfigShim
+import app.neokit.R
+import app.neokit.audio.MicCapture
+import app.neokit.audio.MicTest
+import app.neokit.core.AppLog
+import app.neokit.core.DeviceInfo
+import app.neokit.link.DongleState
+import app.neokit.link.LinkService
+
+class SettingsActivity : BaseActivity() {
+    private var micLevelView: TextView? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        render()
+    }
+
+    private fun restart(reason: String) = LinkService.instance?.restartSession(reason)
+    private fun audioChanged() = LinkService.instance?.applyAudioSettings()
+    private fun pct(v: Int) = "$v %"
+
+    override fun render() {
+        val st = app.settings
+        val col = ui.page(getString(R.string.title_settings))
+
+        // Connection
+        var c = ui.card(col, getString(R.string.sec_connection))
+        ui.choice(c, getString(R.string.set_transport), listOf(
+            "usb" to getString(R.string.tr_usb), "bridge" to getString(R.string.tr_bridge), "mock" to getString(R.string.tr_mock)),
+            st.transport) { st.transport = it; restart("transport $it") }
+        ui.switch(c, getString(R.string.set_wifi5g), st.wifi5g, getString(R.string.hint_restart)) { st.wifi5g = it; restart("wifi band") }
+        ui.switch(c, getString(R.string.set_rhd), st.rightHandDrive) { st.rightHandDrive = it; restart("hand drive") }
+        val phones = listOf("" to getString(R.string.phone_auto)) + DongleState.pairedPhones.map { it.mac to "${it.name} (${it.type})" }
+        ui.choice(c, getString(R.string.set_preferred_phone), phones, st.preferredPhone) { st.preferredPhone = it }
+        ui.text(getString(R.string.hint_preferred_phone), 14f, dim = true).also { c.addView(it) }
+        val nameRow = ui.row(c, getString(R.string.set_box_name), st.boxName)
+        (nameRow.parent as android.view.View).setOnClickListener {
+            ui.ask(getString(R.string.set_box_name), st.boxName) { v -> if (v.isNotEmpty()) { st.boxName = v.take(16); nameRow.text = st.boxName } }
+        }
+
+        // Video
+        c = ui.card(col, getString(R.string.sec_video))
+        val decs = listOf("" to getString(R.string.decoder_auto)) + DeviceInfo.decoders().map { it.name to (it.name + if (it.hardware == false) " (SW)" else "") }
+        ui.choice(c, getString(R.string.set_decoder), decs, st.decoderName) { st.decoderName = it; LinkService.instance?.applyVideoSettings() }
+        ui.switch(c, getString(R.string.set_low_latency), st.lowLatency, getString(R.string.hint_low_latency)) { st.lowLatency = it; LinkService.instance?.applyVideoSettings() }
+        ui.choice(c, getString(R.string.set_touch), listOf("single" to getString(R.string.touch_single), "multi" to getString(R.string.touch_multi)),
+            if (st.touchMode == "multi") "multi" else "single") { st.touchMode = it }
+        ui.button(c, getString(R.string.btn_profiles)) { startActivity(Intent(this, ProfilesActivity::class.java)) }
+
+        // Audio
+        c = ui.card(col, getString(R.string.sec_audio))
+        ui.slider(c, getString(R.string.vol_media), 0, 100, (st.gainMedia * 100).toInt(), ::pct) { st.gainMedia = it / 100f; audioChanged() }
+        ui.slider(c, getString(R.string.vol_navi), 0, 100, (st.gainNavi * 100).toInt(), ::pct) { st.gainNavi = it / 100f; audioChanged() }
+        ui.slider(c, getString(R.string.vol_assistant), 0, 100, (st.gainAssistant * 100).toInt(), ::pct) { st.gainAssistant = it / 100f; audioChanged() }
+        ui.slider(c, getString(R.string.vol_call), 0, 100, (st.gainCall * 100).toInt(), ::pct) { st.gainCall = it / 100f; audioChanged() }
+        ui.slider(c, getString(R.string.vol_alert), 0, 100, (st.gainAlert * 100).toInt(), ::pct) { st.gainAlert = it / 100f; audioChanged() }
+        ui.slider(c, getString(R.string.set_duck), 0, 100, (st.duckLevel * 100).toInt(), ::pct) { st.duckLevel = it / 100f; audioChanged() }
+        ui.slider(c, getString(R.string.set_prebuffer), 40, 300, st.audioPrebufferMs, { "$it ms" }) { st.audioPrebufferMs = it; audioChanged() }
+        ui.switch(c, getString(R.string.set_follow_dongle_vol), st.followDongleVolume, getString(R.string.hint_follow_dongle_vol)) { st.followDongleVolume = it; audioChanged() }
+        ui.switch(c, getString(R.string.set_force_audiotrack), st.forceAudioTrack, getString(R.string.hint_force_audiotrack)) { st.forceAudioTrack = it; audioChanged() }
+
+        // Microphone
+        c = ui.card(col, getString(R.string.sec_mic))
+        ui.choice(c, getString(R.string.set_mic_source), listOf("car" to getString(R.string.mic_car), "box" to getString(R.string.mic_box)), st.micSource) {
+            st.micSource = it; restart("mic source")
+        }
+        ui.switch(c, getString(R.string.set_aec), st.micAec) { st.micAec = it }
+        ui.switch(c, getString(R.string.set_ns), st.micNs) { st.micNs = it }
+        ui.switch(c, getString(R.string.set_agc), st.micAgc) { st.micAgc = it }
+        ui.slider(c, getString(R.string.set_mic_gain), 50, 400, (st.micGain * 100).toInt(), ::pct) { st.micGain = it / 100f }
+        ui.row(c, getString(R.string.mic_effects_available), MicCapture.effectsAvailable())
+        micLevelView = ui.row(c, getString(R.string.mic_level), "—")
+        ui.button(c, getString(R.string.btn_mic_test)) {
+            Toast.makeText(this, getString(R.string.mic_test_running), Toast.LENGTH_SHORT).show()
+            MicTest(MicCapture.Options(st.micAec, st.micNs, st.micAgc, st.micGain),
+                { lvl -> runOnUiThread { micLevelView?.text = bar(lvl) } },
+                { fx -> runOnUiThread { Toast.makeText(this, getString(R.string.mic_test_done, fx), Toast.LENGTH_LONG).show() } }).run()
+        }
+
+        // Keys
+        c = ui.card(col, getString(R.string.sec_keys))
+        ui.button(c, getString(R.string.btn_key_learn)) { startActivity(Intent(this, KeyLearnActivity::class.java)) }
+        ui.button(c, getString(R.string.btn_accessibility)) { startActivity(Intent(SysSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        c.addView(ui.text(getString(R.string.hint_accessibility), 14f, dim = true))
+
+        // UI
+        c = ui.card(col, getString(R.string.sec_ui))
+        ui.choice(c, getString(R.string.set_language), listOf("de" to "Deutsch", "en" to "English", "system" to getString(R.string.lang_system)), st.language) {
+            st.language = it; recreate()
+        }
+        ui.choice(c, getString(R.string.set_theme), listOf("auto" to getString(R.string.theme_auto), "day" to getString(R.string.theme_day), "night" to getString(R.string.theme_night)), st.themeMode) {
+            st.themeMode = it; Night.evaluate()
+        }
+        ui.choice(c, getString(R.string.set_night_source), listOf("auto" to getString(R.string.ns_auto), "sensor" to getString(R.string.ns_sensor),
+            "time" to getString(R.string.ns_time), "system" to getString(R.string.ns_system)), st.nightSource) { st.nightSource = it; Night.evaluate() }
+        timeRow(c, getString(R.string.set_day_start), st.dayStartMin) { st.dayStartMin = it; Night.evaluate() }
+        timeRow(c, getString(R.string.set_night_start), st.nightStartMin) { st.nightStartMin = it; Night.evaluate() }
+        ui.switch(c, getString(R.string.set_sync_night), st.syncNightToPhone) { st.syncNightToPhone = it }
+        ui.choice(c, getString(R.string.set_effects), listOf("auto" to getString(R.string.fx_auto, getString(levelName(Glass.autoLevel(this)))),
+            "off" to getString(R.string.fx_off), "reduced" to getString(R.string.fx_reduced), "full" to getString(R.string.fx_full)), st.effectLevel) {
+            st.effectLevel = it; render()
+        }
+        ui.switch(c, getString(R.string.set_immersive), st.immersive) { st.immersive = it }
+        ui.switch(c, getString(R.string.set_keep_screen_on), st.keepScreenOn) { st.keepScreenOn = it }
+
+        // Start
+        c = ui.card(col, getString(R.string.sec_start))
+        ui.switch(c, getString(R.string.set_autostart), st.autostart, getString(R.string.hint_autostart)) { st.autostart = it }
+        ui.switch(c, getString(R.string.set_launcher), st.launcherMode, getString(R.string.hint_launcher)) { on ->
+            st.launcherMode = on
+            setLauncher(on)
+        }
+        val overlayOk = Build.VERSION.SDK_INT < 23 || SysSettings.canDrawOverlays(this)
+        ui.row(c, getString(R.string.overlay_permission), ui.yes(overlayOk))
+        if (!overlayOk) ui.button(c, getString(R.string.btn_overlay)) {
+            startActivity(Intent(SysSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }
+
+        // Diagnostics
+        c = ui.card(col, getString(R.string.sec_diag))
+        ui.switch(c, getString(R.string.set_verbose), st.logVerbose) { st.logVerbose = it; AppLog.verbose = it }
+        ui.row(c, getString(R.string.version), BuildConfigShim.versionName(this))
+    }
+
+    private fun timeRow(parent: android.view.ViewGroup, label: String, minutes: Int, set: (Int) -> Unit) {
+        val v = ui.row(parent, label, "%02d:%02d".format(minutes / 60, minutes % 60))
+        (v.parent as android.view.View).setOnClickListener {
+            android.app.TimePickerDialog(this, { _, h, m -> set(h * 60 + m); v.text = "%02d:%02d".format(h, m) }, minutes / 60, minutes % 60, true).show()
+        }
+    }
+
+    private fun levelName(l: Glass.Level) = when (l) { Glass.Level.OFF -> R.string.fx_off; Glass.Level.REDUCED -> R.string.fx_reduced; Glass.Level.FULL -> R.string.fx_full }
+
+    private fun bar(level: Float): String {
+        val n = (level * 40).toInt().coerceIn(0, 20)
+        return "▮".repeat(n) + "▯".repeat(20 - n)
+    }
+
+    private fun setLauncher(on: Boolean) {
+        packageManager.setComponentEnabledSetting(ComponentName(this, "app.neokit.ui.HomeAlias"),
+            if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP)
+        if (on) runCatching { startActivity(Intent(SysSettings.ACTION_HOME_SETTINGS)) }
+            .onFailure { Toast.makeText(this, getString(R.string.launcher_choose_manually), Toast.LENGTH_LONG).show() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        DongleState.observe { micLevelView?.let { if (DongleState.micActive) it.text = bar(DongleState.micLevel) } }.also { unobs = it }
+    }
+
+    private var unobs: (() -> Unit)? = null
+
+    override fun onPause() {
+        unobs?.invoke()
+        super.onPause()
+    }
+}

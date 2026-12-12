@@ -1,0 +1,57 @@
+// H.264 decode straight to a Surface (AMediaCodec). No Java heap, no bitmaps.
+#pragma once
+
+#include <android/native_window.h>
+#include <media/NdkMediaCodec.h>
+
+#include <atomic>
+#include <cstdint>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace nk {
+
+class VideoDecoder {
+public:
+    using EventFn = void (*)(int ev, int64_t a, int64_t b, const char* s);
+    using KeyReqFn = void (*)();
+
+    void setCallbacks(EventFn ev, KeyReqFn keyReq) { ev_ = ev; keyReq_ = keyReq; }
+    void configure(const char* decoderName, bool lowLatency);
+    // Window may be the real SurfaceView surface or a hidden placeholder; switching keeps decoder state.
+    void setSurface(ANativeWindow* window);
+    void submit(const uint8_t* data, size_t len, int w, int h, uint32_t ptsMs);
+    void reset();  // link stopped: drop codec and caches
+
+private:
+    bool createCodec(int w, int h);
+    void destroyCodec();
+    void outputLoop(AMediaCodec* codec);
+    bool queue(const uint8_t* data, size_t len);
+    void requestKey();
+
+    std::mutex mu_;
+    AMediaCodec* codec_ = nullptr;
+    ANativeWindow* window_ = nullptr;
+    std::thread out_;
+    std::atomic<bool> outRunning_{false};
+    int w_ = 0, h_ = 0;
+    bool waitKey_ = true;
+    int consecutiveErrors_ = 0;
+    std::string wantName_;
+    bool lowLatency_ = true;
+    bool lowLatencyFailed_ = false;
+    bool nameFailed_ = false;
+    std::vector<uint8_t> keyCache_;
+    int64_t lastKeyReqUs_ = 0;
+    std::atomic<bool> firstRendered_{false};
+    bool firstVideo_ = false;
+    EventFn ev_ = nullptr;
+    KeyReqFn keyReq_ = nullptr;
+};
+
+VideoDecoder& video();
+
+}  // namespace nk

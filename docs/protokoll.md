@@ -1,0 +1,149 @@
+# CPC200-CCPA USB-Protokoll – Wissensstand
+
+Jede Aussage hat eine **Quelle** und eine **Sicherheit**:
+
+- Quellen: **[T]** eigener Test mit dem echten Dongle (Mitschnitte unter `tools/out/…`, nicht im Git), **[N]** node-CarPlay (rhysmorgan134/node-CarPlay, Branch `master`, nur gelesen), **[P]** pycarplay (electric-monk/pycarplay, nur gelesen), **[G]** eigenes Vorprojekt GlassDrive (`~/claude/glassdrive`, eigene frühere Tests), **[A]** Analyse von AutoKit.apk 2025.03.19.1126 (Strings/Symbole der nativen Bibliotheken, dexdump).
+- Sicherheit: **bestätigt** (eigener Test zeigt es), **vermutet** (aus Fremdquelle/Indiz, nicht selbst geprüft), **offen** (unbekannt).
+
+Kein fremder Code wurde übernommen; Fremdprojekte dienten nur als Nachschlagewerk für Feldbedeutungen.
+
+## Testumgebung
+
+| Was | Wert | Quelle |
+|---|---|---|
+| Dongle | USB 1314:1520 „Magic Communication Tec. / Auto Box“, bcdDevice 4.09, Seriennr. 0123456789FEDCBA | [T] bestätigt |
+| Firmware | `2025.10.15.1127CAY` (SoftwareVersion-Nachricht) | [T] bestätigt |
+| Box-Typ | BoxSettings: `boxType` YA, `productType` A15W, `hwVersion` YMA0-WN16-0003, `MFD` 20251015 | [T] bestätigt |
+| Unterstützt | `supportLinkType` HiCar, CarPlay, AndroidAuto | [T] bestätigt |
+| BT-/WLAN-Name | `AutoKit-7548` | [T] bestätigt |
+| Handy | Nothing Phone (3a) Pro (A059P), Android 17, Google Android Auto 18.3 | [T] bestätigt |
+| Host | Linux-PC mit pyusb (`tools/pc/neokit_pc.py`), Tablet Rebecco K30 (Android 15, Unisoc) als Ersatz für Radio/Emulator | – |
+
+## AutoKit.apk (Original-App)
+
+| Aussage | Quelle | Sicherheit |
+|---|---|---|
+| Paket `cn.manstep.phonemirrorBox`, Version 2025.03.19.1126, SHA-256 274ba987…3236 | [A] | bestätigt |
+| Java-Teil ist mit 360-Jiagu verpackt (`com.stub.StubApp`, echte DEX verschlüsselt in `libjiagu*.so`) → Protokoll-Logik nicht statisch lesbar | [A] | bestätigt |
+| USB über libusb (`libusb_wrap_sys_device`, JNI-Klasse `cn/manstep/phonemirrorBox/BoxInterface/BoxConnection`) | [A] | bestätigt (Symbole) |
+| Mikrofon-Aufbereitung mit WebRTC AEC/NS/AGC (`libAudioProcess`) | [A] | bestätigt (Symbole) |
+| Software-H.264-Decoder openH264 enthalten | [A] | bestätigt (Symbole) |
+| Entpacken zur Laufzeit wurde bewusst **nicht** gemacht (siehe entscheidungen.md) | – | – |
+
+## Transport
+
+| Aussage | Quelle | Sicherheit |
+|---|---|---|
+| Interface 0, je ein Bulk-IN- und Bulk-OUT-Endpunkt | [T][N] | bestätigt |
+| `set_configuration` schlägt bei zweitem Öffnen mit „Resource busy“ (errno 16) fehl, kann ignoriert werden | [T] | bestätigt |
+| Der Dongle startet ohne Host neu und meldet sich neu am Bus an | [T] | bestätigt (beobachtet) |
+| Lesen in 16-KB-Blöcken genügt; Nachrichten können über mehrere Blöcke gehen | [T] | bestätigt |
+| PID 0x1521 als zweite Variante | [N] | vermutet |
+
+## Rahmen (Header)
+
+16 Byte, Little Endian: `magic 0x55AA55AA | länge (nur Nutzdaten) | typ | typ XOR 0xFFFFFFFF`.
+
+| Aussage | Quelle | Sicherheit |
+|---|---|---|
+| Aufbau wie oben, Prüfwort = `typ ^ 0xFFFFFFFF` | [T][N][P] | bestätigt |
+| Nach Lese-Fehlern kann man über das Magic resynchronisieren | [T] (Parser-Tests + Mitschnitte) | bestätigt |
+
+## Nachrichtentypen
+
+| Typ | Name | Richtung | Inhalt | Quelle | Sicherheit |
+|---|---|---|---|---|---|
+| 1 | Open | → und ← | 7×u32: Breite, Höhe, FPS, Format(5), PacketMax(49152), BoxVersion(2), PhoneMode(2); Dongle sendet es als Bestätigung zurück | [T][N] | bestätigt |
+| 2 | Plugged | ← | phoneType (5 = Android Auto, 3 = CarPlay), optional wifi (1) | [T][N] | bestätigt für (5,1) |
+| 3 | Phase | ← | u32; beobachtet 7 (Verbindungsaufbau), 8 (läuft) | [T] | bestätigt (Bedeutung vermutet) |
+| 4 | Unplugged | ← | leer | [T][N] | bestätigt |
+| 5 | Touch | → | action(14 down/15 move/16 up), x, y (0..10000), flags | [N] | vermutet (noch nicht am echten Gerät getestet) |
+| 6 | Video | ← | 20 Byte Kopf + H.264 Annex-B | [T] | bestätigt, siehe unten |
+| 7 | Audio | ↔ | 12 Byte Kopf (decodeType, volume float, audioType) + PCM, 1 Byte Befehl oder 4 Byte Lautstärke-Dauer | [T][N] | bestätigt für PCM/Befehle, Lautstärke vermutet |
+| 8 | Command | ↔ | u32 Code | [T][N] | bestätigt |
+| 9 | LogoType | → | u32 | [N] | vermutet, nicht genutzt |
+| 0x0A/0x0C/0x0D/0x0E | BtAddress/BtPin/BtDeviceName/WifiDeviceName | ← | Text | [T][N] | bestätigt für 0x0D/0x0E |
+| 0x0F | DisconnectPhone | → | leer | [N] | vermutet |
+| 0x12 | BtPairedList | ← | `MAC` + Name, durch `|` getrennt | [T] | bestätigt |
+| 0x14 | ManufacturerInfo | ← | | [N] | vermutet, nicht beobachtet |
+| 0x15 | CloseDongle | → | leer | [N] | vermutet |
+| 0x17 | MultiTouch | → | je Finger: x float, y float (0..1), action (0 up,1 down,2 move), id | [N] | vermutet, ungetestet |
+| 0x19 | BoxSettings | ↔ | JSON | [T][N] | bestätigt |
+| 0x2A | MediaData | ← | u32 Untertyp + Daten: 1 = JSON (Titel, App, Zeit), 2 = PNG-Albumcover | [T] | bestätigt |
+| 0x99 | SendFile | → | u32 Namenslänge, Name (mit 0), u32 Datenlänge, Daten | [N][G] | Format bestätigt (Dongle verarbeitet Init weiter); Wirkung einzelner Dateien offen |
+| 0xAA | Heartbeat | → | leer, alle 2 s | [N][T] | bestätigt (ohne Heartbeat kein Test gemacht) |
+| 0xCC | SoftwareVersion | ← | Text | [T] | bestätigt |
+| 35 | ? | ← | MAC-Text des Handys, kurz vor Verbindung | [T] | offen |
+| 36 | ? | ← | MAC-Text des Handys, zusammen mit Plugged | [T] | offen |
+| 37, 38 | ? | ← | leer | [T] | offen |
+| 163 | ? | ← | Base64-Block nach Phase 8 | [T] | offen |
+
+## Befehle (Typ 8)
+
+| Code | Bedeutung | Quelle | Sicherheit |
+|---|---|---|---|
+| 7 / 15 | Mikrofon Radio / Dongle | [N], Dongle meldet 7 zurück | vermutet / 7 bestätigt als Echo |
+| 12 | Keyframe anfordern | [N] | vermutet, Wirkung ungetestet |
+| 16 / 17 | Nacht / Tag | [N] | vermutet, ungetestet |
+| 18, 19, 502, 505 | vom Dongle gesendet, Bedeutung unbekannt | [T] | offen |
+| 23 | Audio nicht ans Auto übertragen | [N] | vermutet |
+| 24 / 25 | WLAN 2,4 / 5 GHz | [N] | vermutet |
+| 200–205 | Medien-Tasten (200 Play/Pause, 201 Play, 202 Pause, 204 Next, 205 Prev) | [N] | 202 bestätigt (Musik pausiert bei Test) |
+| 300 / 301 | Anruf annehmen / auflegen | [N] | vermutet |
+| 500 | requestVideoFocus | [T][N] | bestätigt (vom Dongle) |
+| 1000 | wifiEnable | [T] | bestätigt (vom Dongle) |
+| 1001 | autoConnectEnable | [T] | bestätigt (vom Dongle) |
+| 1002 | wifiConnect (Host fordert Verbindung zum Handy an) | [T][N] | **bestätigt: ohne 1002 sucht der Dongle nie nach dem Handy** (Mitschnitt cap2) |
+| 1003 / 1004 / 1005 | scanningDevice / deviceFound / deviceNotFound | [T] | bestätigt |
+| 1007 / 1008 | btConnected / btDisconnected | [T] | bestätigt |
+| 1009 | wifiConnected | [T] | bestätigt |
+
+## Initialisierung
+
+Reihenfolge (übernommen nach [N], vom Dongle akzeptiert [T]):
+`SendFile /tmp/screen_dpi` → `Open` → `/tmp/night_mode` → `/tmp/hand_drive_mode` → `/tmp/charge_mode` → `/etc/box_name` → `BoxSettings {mediaDelay, syncTime, androidAutoSizeW/H}` → Befehle wifiEnable(1000), 5G/2,4G, Mikrofon, audioTransferOff(23) → `/etc/android_work_mode = 1`; ~1 s später `wifiConnect (1002)`.
+
+| Aussage | Quelle | Sicherheit |
+|---|---|---|
+| Dongle antwortet nach < 1,1 s mit wifiEnable, Namen, Paired-Liste, Version, BoxSettings, Open-Echo | [T] cap1, cap3 | bestätigt |
+| Ohne wifiConnect (1002) kein Scan nach dem Handy | [T] cap2 | bestätigt |
+| Nach wifiConnect: scanningDevice → Plugged nach ~3,5 s → Phase 7 → Phase 8 → erstes Video nach ~5,3 s | [T] cap3 | bestätigt (1 Messung) |
+| Neues `Open` bei verbundenem Handy: Dongle schickt sofort altes Video weiter, dann Unplugged; danach findet er das Handy oft nicht mehr (1005) | [T] probe1/probe2 | bestätigt (mehrfach); Ursache offen |
+| Wiederholtes wifiConnect (alle 8–30 s) holt das Handy in einigen Fällen zurück | [T] probe2 | teilweise bestätigt; in 4 von 6 Fällen nicht innerhalb 85 s |
+| `/etc/box_name` statt `/tmp/box_name` | [N] | vermutet; Wirkung ungetestet |
+| `android_work_mode` = 1 nötig für Android Auto | [N][G] | vermutet; Gegentest offen |
+| BoxSettings `syncTime` in Sekunden | [N] | vermutet |
+
+## Video
+
+| Aussage | Quelle | Sicherheit |
+|---|---|---|
+| Kopf: Breite, Höhe, flags (=3), Zeitstempel in ms (+~33 pro Bild), 0 – danach genau eine Access Unit (Annex-B) | [T] cap3 | bestätigt |
+| Erste Nachricht enthält SPS+PPS+IDR | [T] | bestätigt |
+| Android Auto schickt kaum Keyframes (2 IDR in 120 s) → Decoder darf beim Surface-Wechsel nicht neu erzeugt werden | [T] cap3 | bestätigt |
+| 1280×720@30 angefordert → 1280×720 geliefert, ~26 Bilder/s im Mittel, max. 45 KB, Ø 1,9 KB pro Bild | [T] cap3 | bestätigt |
+| 800×480 (120 dpi) angefordert → 800×480 geliefert | [T] probe1 | bestätigt |
+| Andere Größen (1024×600, 1280×800, 1920×720, 1920×1080) | [T] probe1/2 | **offen** – Messungen ungültig, weil das Handy nach dem Sitzungswechsel nicht wieder verbunden hat |
+| Breitbild-Layout (Karte + Medienkarte nebeneinander) bei 1280×720/160 dpi (= 1280 dp) und 800×480/120 dpi (= 1066 dp) | [T] Standbilder | bestätigt |
+| Schwelle, ab der AA vom schmalen ins breite Layout wechselt | – | **offen**, `LayoutRules` bleibt deshalb leer |
+
+## Audio
+
+| Aussage | Quelle | Sicherheit |
+|---|---|---|
+| decodeType → Format: 1/2 44,1 kHz Stereo, 3 8 kHz Mono, 4 48 kHz Stereo, 5 16 kHz Mono, 6 24 kHz Mono, 7 16 kHz Stereo | [N] | 4 und 2 bestätigt [T], Rest vermutet |
+| Medien: audioType 1, 48 kHz Stereo, Pakete 15360 Byte (80 ms) | [T] cap3 | bestätigt |
+| Navigation: audioType 2 mit naviStart/naviStop | [N] | vermutet (im Test keine Ansage ausgelöst) |
+| Befehle (1-Byte-Nutzlast) 1 outputStart … 13 (siehe `AudioCmd`) | [N] | mediaStart/outputStart bestätigt [T] |
+| Mikrofon zum Dongle: Audio-Nachricht decodeType 5, volume 0, audioType 3, 16 kHz Mono PCM | [N] | vermutet, ungetestet |
+
+## Medien-Infos
+
+| Aussage | Quelle | Sicherheit |
+|---|---|---|
+| MediaData Untertyp 1: JSON mit `MediaAPPName`, `MediaSongName`, `MediaArtistName`, `MediaSongPlayTime` …, jede Sekunde | [T] | bestätigt |
+| MediaData Untertyp 2: PNG-Albumcover (~80 KB) | [T] | bestätigt |
+
+## Nebenwirkung
+
+Beim Verbinden startet Android Auto auf dem Handy die Musik-App (Spotify) automatisch. Das PC-Tool sendet deshalb mit `--pause-media` nach mediaStart den Befehl 202 (Pause). [T] bestätigt.

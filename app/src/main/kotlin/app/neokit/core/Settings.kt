@@ -1,0 +1,127 @@
+package app.neokit.core
+
+import android.content.Context
+import android.content.SharedPreferences
+import app.neokit.protocol.KeyMap
+import app.neokit.protocol.VehicleProfile
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
+
+/** Typed app settings (SharedPreferences). Read on any thread; listeners fire on the caller's thread. */
+class Settings(ctx: Context) {
+    val prefs: SharedPreferences = ctx.getSharedPreferences("neokit", Context.MODE_PRIVATE)
+
+    private fun str(def: String) = object : ReadWriteProperty<Any, String> {
+        override fun getValue(thisRef: Any, property: KProperty<*>) = prefs.getString(property.name, def) ?: def
+        override fun setValue(thisRef: Any, property: KProperty<*>, value: String) = prefs.edit().putString(property.name, value).apply()
+    }
+    private fun bool(def: Boolean) = object : ReadWriteProperty<Any, Boolean> {
+        override fun getValue(thisRef: Any, property: KProperty<*>) = prefs.getBoolean(property.name, def)
+        override fun setValue(thisRef: Any, property: KProperty<*>, value: Boolean) = prefs.edit().putBoolean(property.name, value).apply()
+    }
+    private fun int(def: Int) = object : ReadWriteProperty<Any, Int> {
+        override fun getValue(thisRef: Any, property: KProperty<*>) = prefs.getInt(property.name, def)
+        override fun setValue(thisRef: Any, property: KProperty<*>, value: Int) = prefs.edit().putInt(property.name, value).apply()
+    }
+    private fun float(def: Float) = object : ReadWriteProperty<Any, Float> {
+        override fun getValue(thisRef: Any, property: KProperty<*>) = prefs.getFloat(property.name, def)
+        override fun setValue(thisRef: Any, property: KProperty<*>, value: Float) = prefs.edit().putFloat(property.name, value).apply()
+    }
+
+    // UI
+    var language by str("de")                 // system | de | en
+    var themeMode by str("auto")              // auto | day | night
+    var nightSource by str("auto")            // auto | system | sensor | time
+    var dayStartMin by int(7 * 60)
+    var nightStartMin by int(19 * 60)
+    var effectLevel by str("auto")            // auto | off | reduced | full
+    var immersive by bool(true)
+    var keepScreenOn by bool(true)
+    var launcherMode by bool(false)
+    var autostart by bool(true)
+    var syncNightToPhone by bool(true)
+
+    // Link
+    var transport by str("usb")               // usb | bridge | mock
+    var bridgePort by int(7788)
+    var boxName by str("NeoKit")
+    var wifi5g by bool(true)
+    var rightHandDrive by bool(false)
+    var preferredPhone by str("")             // BT MAC, empty = dongle decides
+    var silenceTimeoutS by int(0)             // 0 = off (dongle silence is normal when idle, see docs)
+
+    // Video
+    var decoderName by str("")                // empty = system default
+    var lowLatency by bool(true)
+    var touchMode by str("auto")              // auto | single | multi
+    var activeProfile by str("")
+
+    // Audio
+    var gainMedia by float(1f)
+    var gainNavi by float(1f)
+    var gainAssistant by float(1f)
+    var gainCall by float(1f)
+    var gainAlert by float(1f)
+    var duckLevel by float(0.3f)
+    var followDongleVolume by bool(false)
+    var audioPrebufferMs by int(120)
+    var forceAudioTrack by bool(false)
+
+    // Mic
+    var micSource by str("car")               // car | box
+    var micAec by bool(true)
+    var micNs by bool(true)
+    var micAgc by bool(false)
+    var micGain by float(1f)
+
+    // Keys / diagnostics
+    var keyMapText by str(KeyMap().serialize())
+    var logVerbose by bool(false)
+
+    fun gains() = floatArrayOf(gainMedia, gainNavi, gainAssistant, gainCall, gainAlert)
+
+    fun keyMap(): KeyMap = KeyMap.parse(keyMapText)
+    fun saveKeyMap(m: KeyMap) { keyMapText = m.serialize() }
+
+    // Profiles
+    fun profiles(): List<VehicleProfile> {
+        val raw = prefs.getString("profilesJson", null) ?: return emptyList()
+        return try {
+            val a = JSONArray(raw)
+            (0 until a.length()).map { fromJson(a.getJSONObject(it)) }
+        } catch (e: Exception) {
+            AppLog.w("settings", "bad profiles json", e)
+            emptyList()
+        }
+    }
+
+    fun saveProfiles(list: List<VehicleProfile>) {
+        val a = JSONArray()
+        list.forEach { a.put(toJson(it)) }
+        prefs.edit().putString("profilesJson", a.toString()).apply()
+    }
+
+    fun currentProfile(): VehicleProfile? {
+        val all = profiles()
+        return all.firstOrNull { it.id == activeProfile } ?: all.firstOrNull()
+    }
+
+    private fun toJson(p: VehicleProfile) = JSONObject().apply {
+        put("id", p.id); put("name", p.name); put("width", p.width); put("height", p.height)
+        put("fps", p.fps); put("dpi", p.dpi)
+        put("marginL", p.marginLeft); put("marginT", p.marginTop); put("marginR", p.marginRight); put("marginB", p.marginBottom)
+        p.aaWidth?.let { put("aaWidth", it) }; p.aaHeight?.let { put("aaHeight", it) }
+        put("note", p.note)
+    }
+
+    private fun fromJson(o: JSONObject) = VehicleProfile(
+        id = o.getString("id"), name = o.optString("name", "Profil"),
+        width = o.getInt("width"), height = o.getInt("height"), fps = o.optInt("fps", 30), dpi = o.optInt("dpi", 160),
+        marginLeft = o.optInt("marginL"), marginTop = o.optInt("marginT"), marginRight = o.optInt("marginR"), marginBottom = o.optInt("marginB"),
+        aaWidth = if (o.has("aaWidth")) o.getInt("aaWidth") else null,
+        aaHeight = if (o.has("aaHeight")) o.getInt("aaHeight") else null,
+        note = o.optString("note", ""),
+    )
+}
