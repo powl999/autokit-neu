@@ -67,6 +67,8 @@ enum Event : int {
     EV_LINK_ERROR = 1, EV_FIRST_MESSAGE = 2, EV_FIRST_VIDEO = 3, EV_FIRST_FRAME_RENDERED = 4,
     EV_VIDEO_SIZE = 5, EV_DECODER_ERROR = 6, EV_DECODER_NAME = 7, EV_AUDIO_ROLE = 8,
     EV_NEED_KEYFRAME = 9, EV_AUDIO_SINK = 10,
+    /** First video frame after an Unplugged message (a new phone session on the same link). */
+    EV_VIDEO_RESUMED = 11,
 };
 
 }  // namespace nk

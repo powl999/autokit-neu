@@ -39,7 +39,11 @@ class SettingsActivity : BaseActivity() {
         ui.choice(c, getString(R.string.set_transport), listOf(
             "usb" to getString(R.string.tr_usb), "bridge" to getString(R.string.tr_bridge), "mock" to getString(R.string.tr_mock)),
             st.transport) { st.transport = it; restart("transport $it") }
-        ui.switch(c, getString(R.string.set_wifi5g), st.wifi5g, getString(R.string.hint_restart)) { st.wifi5g = it; restart("wifi band") }
+        ui.switch(c, getString(R.string.set_wifi5g), st.wifi5g,
+            if (st.bandFallback24g) getString(R.string.hint_band_fallback) else getString(R.string.hint_restart)) {
+            st.bandFallback24g = false  // a deliberate choice starts with the chosen band again
+            st.wifi5g = it; restart("wifi band")
+        }
         ui.switch(c, getString(R.string.set_rhd), st.rightHandDrive) { st.rightHandDrive = it; restart("hand drive") }
         val phones = listOf("" to getString(R.string.phone_auto)) + DongleState.pairedPhones.map { it.mac to "${it.name} (${it.type})" }
         ui.choice(c, getString(R.string.set_preferred_phone), phones, st.preferredPhone) { st.preferredPhone = it }

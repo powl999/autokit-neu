@@ -24,6 +24,7 @@ object NativeLink {
     const val EV_AUDIO_ROLE = 8
     const val EV_NEED_KEYFRAME = 9
     const val EV_AUDIO_SINK = 10
+    const val EV_VIDEO_RESUMED = 11
 
     @Volatile var listener: Listener? = null
 

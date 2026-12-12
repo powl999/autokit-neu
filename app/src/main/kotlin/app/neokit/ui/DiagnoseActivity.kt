@@ -38,7 +38,7 @@ class DiagnoseActivity : BaseActivity() {
             keys.forEach { k -> values[getString(k)] = ui.row(c, getString(k), "—") }
         }
         card(R.string.sec_link, R.string.d_state, R.string.d_transport, R.string.d_usb, R.string.d_firmware, R.string.d_phone,
-            R.string.d_phase, R.string.d_last_cmd, R.string.d_last_error, R.string.d_rx, R.string.d_tx, R.string.d_resync, R.string.d_last_rx)
+            R.string.d_phase, R.string.d_band, R.string.d_last_cmd, R.string.d_last_error, R.string.d_rx, R.string.d_tx, R.string.d_resync, R.string.d_last_rx)
         card(R.string.sec_video, R.string.d_decoder, R.string.d_size, R.string.d_fps, R.string.d_frames, R.string.d_latency,
             R.string.d_busy, R.string.d_dec_errors, R.string.d_bitrate)
         card(R.string.sec_audio, R.string.d_sinks, R.string.d_roles, R.string.d_audio_bytes, R.string.d_underruns, R.string.d_audio_lat,
@@ -77,6 +77,7 @@ class DiagnoseActivity : BaseActivity() {
         set(R.string.d_firmware, listOf(s.firmware, s.productType, s.hwVersion).filter { it.isNotEmpty() }.joinToString(" / ").ifEmpty { "—" })
         set(R.string.d_phone, listOf(s.phoneName, s.phoneModel, s.linkType).filter { it.isNotEmpty() }.joinToString(" / ").ifEmpty { "—" })
         set(R.string.d_phase, if (s.phase >= 0) "${s.phase}" else "—")
+        set(R.string.d_band, s.bandText(this))
         set(R.string.d_last_cmd, s.lastCommand.ifEmpty { "—" })
         set(R.string.d_last_error, s.lastError.ifEmpty { "—" })
         set(R.string.d_rx, "${kb(stats[Stat.RX_BYTES])} / ${stats[Stat.RX_MSGS]} msg")

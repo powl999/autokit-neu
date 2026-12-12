@@ -249,6 +249,7 @@ def run_session(a, rec, until=None, on_video=None):
     aa = (a.aa_size.split("x") if getattr(a, "aa_size", None) else (None, None))
     for m in init_messages(a.width, a.height, a.fps, a.dpi, night=a.night, aa_w=aa[0] and int(aa[0]),
                            aa_h=aa[1] and int(aa[1]), mic_box=getattr(a, "mic_box", False),
+                           wifi5g=not getattr(a, "wifi24g", False),
                            work_mode=None if a.no_work_mode else 1, extra=extra,
                            charge=a.charge, box_path=a.box_path):
         d.write(m)
@@ -528,6 +529,7 @@ def main():
         p.add_argument("--no-work-mode", action="store_true", help="don't send /etc/android_work_mode")
         p.add_argument("--charge", type=int, default=1)
         p.add_argument("--box-path", default="/etc/box_name")
+        p.add_argument("--wifi24g", action="store_true", help="command 24 instead of 25 (2.4 GHz instead of 5 GHz)")
         p.add_argument("--no-wifi-connect", action="store_true", help="don't send wifiConnect after 1 s")
         p.add_argument("--pause-media", action="store_true", help="send pause once the phone starts media (keeps the phone quiet)")
         p.add_argument("--retry-connect", type=float, default=0, help="resend wifiConnect every N s until a phone is plugged")

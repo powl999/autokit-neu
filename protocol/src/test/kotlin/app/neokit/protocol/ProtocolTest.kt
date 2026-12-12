@@ -291,6 +291,70 @@ class LinkStateMachineTest {
     }
 }
 
+class StallPolicyTest {
+    private val p = StallPolicy()
+
+    @Test fun firstStallSwitchesBandLaterOnesOnlyReset() {
+        p.start(setting24g = false)
+        assertIs<StallPolicy.Decision.Use24g>(p.stalled())
+        assertTrue(p.use24g)
+        assertIs<StallPolicy.Decision.Reset>(p.stalled())
+        assertIs<StallPolicy.Decision.Reset>(p.stalled())
+    }
+
+    @Test fun neverForces5GhzWhen24IsSet() {
+        p.start(setting24g = true)
+        assertIs<StallPolicy.Decision.Reset>(p.stalled())
+        assertTrue(p.use24g)
+    }
+
+    @Test fun serviceStartAppliesTheSettingAgain() {
+        p.start(setting24g = false)
+        p.stalled()
+        p.start(setting24g = false)
+        assertEquals(false, p.use24g)
+    }
+
+    @Test fun plugWithoutPictureCountsOnlyWhenItLasted() {
+        p.start(setting24g = false)
+        p.onPlugged(1_000)
+        assertEquals(false, p.onUnplugged(9_000))   // 8 s: let the dongle retry by itself
+        assertEquals(true, p.onUnplugged(11_000))
+    }
+
+    @Test fun threeShortPlugsWithoutPictureInARowCount() {
+        p.start(setting24g = false)
+        p.onPlugged(1_000)
+        assertEquals(false, p.onUnplugged(6_000))
+        p.onPlugged(20_000)
+        assertEquals(false, p.onUnplugged(25_000))
+        p.onPlugged(40_000)
+        assertEquals(true, p.onUnplugged(45_000))
+    }
+
+    @Test fun pictureClearsTheFailedPlugCounter() {
+        p.start(setting24g = false)
+        p.onPlugged(1_000)
+        p.onUnplugged(6_000)
+        p.onPlugged(20_000)
+        p.onVideo()
+        p.onUnplugged(60_000)
+        p.onPlugged(70_000)
+        assertEquals(false, p.onUnplugged(75_000))   // first short failure again
+        assertEquals(true, p.onUnplugged(85_000))    // but a long one counts at once
+    }
+
+    @Test fun pictureEndsTheWatch() {
+        p.start(setting24g = false)
+        p.onPlugged(1_000)
+        p.onVideo()
+        assertEquals(false, p.onUnplugged(60_000))
+        // next plug is watched again
+        p.onPlugged(70_000)
+        assertEquals(true, p.onUnplugged(85_000))
+    }
+}
+
 class KeyMapTest {
     @Test fun defaultsAndFallback() {
         val m = KeyMap()

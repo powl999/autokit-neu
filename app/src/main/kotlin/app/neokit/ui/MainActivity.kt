@@ -65,6 +65,8 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
                 if (t != app.settings.transport) { app.settings.transport = t; LinkService.instance?.restartSession("test hook transport=$t") }
             }
             i?.getStringExtra("touch")?.let { app.settings.touchMode = it }
+            // test hook: adb shell am start ... --ei stallms 800 (short "plugged, but no picture" time)
+            i?.getIntExtra("stallms", 0)?.let { if (it > 0) LinkService.debugStallMs = it.toLong() }
         }
         if (i?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
             AppLog.i("ui", "started by USB attach (permission granted by the system)")

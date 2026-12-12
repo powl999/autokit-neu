@@ -80,6 +80,7 @@ object Export {
         sb.append("Firmware: ${DongleState.firmware}\nProdukt: ${DongleState.productType} HW: ${DongleState.hwVersion}\n")
         sb.append("USB: ${DongleState.usbInfo}\nZustand: ${DongleState.state}\nHandy: ${DongleState.phoneName} ${DongleState.phoneModel} ${DongleState.linkType}\n")
         sb.append("Decoder: ${DongleState.decoderName} lowLatency=${DongleState.decoderLowLatency} Video ${DongleState.videoW}x${DongleState.videoH}\n")
+        sb.append("WLAN-Band: ${DongleState.bandText(act)} / Phase: ${DongleState.phase} / letzter Fehler: ${DongleState.lastError}\n")
         sb.append("BoxSettings: ${DongleState.boxRaw}\n\n== Zeitmarken (ms seit Prozessstart / Abstand) ==\n")
         Marks.rows().forEach { (m, at, d) -> sb.append("${m.name.padEnd(18)} ${if (at < 0) "-" else "$at / +$d"}\n") }
         if (NativeLink.loaded) {

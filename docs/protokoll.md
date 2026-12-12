@@ -88,7 +88,7 @@ Kein fremder Code wurde übernommen; Fremdprojekte dienten nur als Nachschlagewe
 | 16 / 17 | Nacht / Tag (zusammen mit SendFile `/tmp/night_mode`) | [N][T] | bestätigt: AA schaltet laut Handy-Log live um (siehe unten); optisch ist AA ohnehin dunkel |
 | 18, 19, 502, 505 | vom Dongle gesendet, Bedeutung unbekannt (18 kurz nach Videostart, 19 nach Open bei laufender Sitzung) | [T] | offen |
 | 23 | Audio nicht ans Auto übertragen | [N] | vermutet |
-| 24 / 25 | WLAN 2,4 / 5 GHz | [N] | vermutet |
+| 24 / 25 | WLAN 2,4 / 5 GHz | [T] | **bestätigt**: mit 25 meldet der Dongle `"WiFiChannel":36`, mit 24 `"WiFiChannel":6`; über 2,4 GHz kam das erste Video 1,7 s nach Plugged (je 1 Messung, `tools/out/band24`) |
 | 100/101, 104/105, 106, 113/114 | links/rechts, Auswahl, zurück, hoch/runter | [N] | vermutet, ungetestet |
 | 200–205 | 200 Home, 201 Play, 202 Pause, 203 Play/Pause, 204 Weiter, 205 Zurück | [N] | 202 bestätigt (Musik pausiert), Rest ungetestet |
 | 300 / 301 | Anruf annehmen / auflegen | [N] | vermutet |
@@ -118,6 +118,16 @@ Reihenfolge (übernommen nach [N], vom Dongle akzeptiert [T]):
 | `/etc/box_name` statt `/tmp/box_name` | [N] | vermutet; Wirkung ungetestet |
 | `android_work_mode` = 1 nötig für Android Auto | [N][G] | vermutet; Gegentest offen |
 | BoxSettings `syncTime` in Sekunden | [N] | vermutet |
+
+## „Handy verbunden, aber kein Bild“ (12.12.)
+
+| Aussage | Quelle | Sicherheit |
+|---|---|---|
+| Normal: erstes Video 1,5–4 s nach Plugged (Phase 7 → 505 → requestVideoFocus → wifiConnected → Phase 8 → Video) | [T] cap3, recov1/3, Brücke 13:32–13:36, 14:27 | bestätigt |
+| Am Radio (Dongle direkt am Android-USB, MT8163): USB und Initialisierung klappten (alle Antworten da, 0 Resyncs, 0 USB-Fehler), Handy wurde per BT gefunden, `Plugged` und `wifiConnected` kamen – aber nie Phase 7, 505 oder Video. Der Dongle beendete den Versuch nach 63 bzw. 90 s selbst, der nächste blieb gleich stecken (3×). Diagnose `neokit-diagnose-20261212-211255` | [T] Diagnosebericht | bestätigt (was der Dongle meldete); **Ursache offen** – am PC nicht reproduziert, Handy-Log vom Radio-Test fehlt |
+| Handy-Log (Brücke, 14:30): nach BT-Verbindung öffnet Android Auto RFCOMM zum Dongle, tauscht die WLAN-Zugangsdaten (5 GHz, Kanal 36) und verbindet erst dann das WLAN. Dabei: „Failed to find network within PT7S“ und „Connected to network FRITZ!Box … while expected AutoKit-7548“ – Phase 7 kam erst 15 s nach Plugged | [T] Handy-Logcat | bestätigt (1 Mitschnitt) |
+| Am PC danach (14:30–14:36, alte und neue App gleich): 4 Versuche mit `Plugged → Phase 7 → 505 → Befehl 19 → Unplugged` nach 5–21 s ohne Video. Ab 14:38 antwortete der Dongle auf die Initialisierung nicht mehr, kurz danach war er vom PC getrennt | [T] `tools/out/stall-e4`, `e2e-bridge-143607`, `info-check5g` | bestätigt (beobachtet); Ursache **offen** |
+| Folgerung für die App (`StallPolicy`): 30 s nach Plugged kein Bild, ein Versuch ≥ 10 s ohne Bild oder 3 kurze ohne Bild = Hänger. Erster Hänger: Dongle-Neustart auf 2,4 GHz (gemerkt, bis der 5-GHz-Schalter geändert wird); weitere: nur Dongle-Reset | – | umgesetzt; am echten Dongle **ungetestet** (Dongle war danach nicht mehr am PC) |
 
 ## Video
 

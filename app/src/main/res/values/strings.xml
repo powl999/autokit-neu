@@ -68,6 +68,11 @@
     <string name="tr_mock">Simulierter Dongle (Test)</string>
     <string name="set_wifi5g">WLAN 5 GHz</string>
     <string name="hint_restart">Wirkt nach Neuverbindung</string>
+    <string name="hint_band_fallback">Läuft derzeit mit 2,4 GHz: Über 5 GHz kam kein Bild. Schalter ändern, um wieder mit 5 GHz zu starten.</string>
+    <string name="band_24g">2,4 GHz</string>
+    <string name="band_5g">5 GHz</string>
+    <string name="band_channel">Kanal %1$d</string>
+    <string name="band_auto">automatisch statt 5 GHz</string>
     <string name="set_rhd">Rechtslenker</string>
     <string name="set_preferred_phone">Bevorzugtes Handy</string>
     <string name="phone_auto">Automatisch (Dongle entscheidet)</string>
@@ -161,6 +166,7 @@
     <string name="d_firmware">Firmware</string>
     <string name="d_phone">Handy</string>
     <string name="d_phase">Phase</string>
+    <string name="d_band">WLAN-Band (Dongle)</string>
     <string name="d_last_cmd">Letzter Befehl</string>
     <string name="d_last_error">Letzter Fehler</string>
     <string name="d_rx">Empfangen</string>

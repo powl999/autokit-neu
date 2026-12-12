@@ -52,6 +52,7 @@ private:
     std::mutex hbMu_;
     std::condition_variable hbCv_;
     bool firstMsg_ = false;
+    bool videoPending_ = false;  // Unplugged seen, waiting for the first frame of the next session
 };
 
 }  // namespace nk

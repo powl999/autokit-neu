@@ -40,6 +40,7 @@ import app.neokit.protocol.MsgType
 import app.neokit.protocol.Outgoing
 import app.neokit.protocol.PhoneConnectPolicy
 import app.neokit.protocol.SessionConfig
+import app.neokit.protocol.StallPolicy
 import app.neokit.protocol.describe
 import app.neokit.ui.MainActivity
 import app.neokit.ui.Night
@@ -71,6 +72,10 @@ class LinkService : Service(), NativeLink.Listener {
         private const val CHANNEL = "link"
         /** Host absence that makes the dongle re-enumerate (measured ~9 s until it drops off USB). */
         const val DONGLE_RESET_HOLD_MS = 15_000L
+        /** No picture this long after the phone plugged (StallPolicy) = stalled. */
+        const val STALL_MS = 30_000L
+        /** Test hook (debug builds): shorter stall time for this process. */
+        @Volatile var debugStallMs = 0L
 
         fun start(ctx: Context, reason: String) {
             val i = Intent(ctx, LinkService::class.java).putExtra("reason", reason)
@@ -90,7 +95,9 @@ class LinkService : Service(), NativeLink.Listener {
     private var transport: Transport? = null
     private val usbTransport by lazy { UsbTransport(this) }
     private val connectPolicy = PhoneConnectPolicy()
+    private val stallPolicy = StallPolicy()
     private var connectTimer: Runnable? = null
+    private var stallTimer: Runnable? = null
     private var permissionPending = false
     private val sinks = arrayOfNulls<AudioTrackSink>(5)
     private var mic: MicCapture? = null
@@ -113,6 +120,9 @@ class LinkService : Service(), NativeLink.Listener {
         tx = Handler(HandlerThread("link-tx").apply { start() }.looper)
         val silence = app.settings.silenceTimeoutS * 1000L
         sm = LinkStateMachine({ SystemClock.elapsedRealtime() }, silenceTimeoutMs = silence)
+        val s = app.settings
+        stallPolicy.start(!s.wifi5g || s.bandFallback24g)
+        DongleState.bandAuto24g = s.bandFallback24g
         NativeLink.listener = this
         uiSurface = pendingSurface
         val f = IntentFilter().apply {
@@ -279,6 +289,7 @@ class LinkService : Service(), NativeLink.Listener {
 
     private fun closeTransport() {
         cancelConnectTimer()
+        cancelStallTimer()
         stopMic()
         NativeLink.nativeStop()
         for (i in sinks.indices) { sinks[i]?.stop(); sinks[i] = null }
@@ -289,7 +300,8 @@ class LinkService : Service(), NativeLink.Listener {
     fun sessionConfig(): SessionConfig {
         val s = app.settings
         val base = SessionConfig(
-            nightMode = Night.isNight, rightHandDrive = s.rightHandDrive, wifi5g = s.wifi5g,
+            nightMode = Night.isNight, rightHandDrive = s.rightHandDrive,
+            wifi5g = s.wifi5g && !stallPolicy.use24g,
             micSource = if (s.micSource == "box") SessionConfig.MicSource.BOX else SessionConfig.MicSource.CAR,
             boxName = s.boxName,
         )
@@ -304,7 +316,7 @@ class LinkService : Service(), NativeLink.Listener {
         val msgs = InitSequence.build(cfg, System.currentTimeMillis())
         msgs.forEach { NativeLink.send(it) }
         Marks.mark(Marks.M.INIT_SENT)
-        AppLog.i("link", "init sent: ${cfg.width}x${cfg.height}@${cfg.fps} dpi=${cfg.dpi} mic=${cfg.micSource} 5g=${cfg.wifi5g}")
+        AppLog.i("link", "init sent: ${cfg.width}x${cfg.height}@${cfg.fps} dpi=${cfg.dpi} mic=${cfg.micSource} band=${if (cfg.wifi5g) "5GHz" else "2.4GHz"}")
         connectPolicy.onInit()
         scheduleConnect(connectPolicy.next())
     }
@@ -328,6 +340,47 @@ class LinkService : Service(), NativeLink.Listener {
     private fun cancelConnectTimer() {
         connectTimer?.let { h.removeCallbacks(it) }
         connectTimer = null
+    }
+
+    // ---------------------------------------------------------------- "plugged, but no picture" (StallPolicy)
+    private fun armStallWatch() {
+        cancelStallTimer()
+        val ms = if (debugStallMs > 0) debugStallMs else STALL_MS
+        val r = Runnable {
+            stallTimer = null
+            if (sm.state is State.PhoneConnected) recover("no picture ${ms / 1000} s after the phone plugged")
+        }
+        stallTimer = r
+        h.postDelayed(r, ms)
+    }
+
+    private fun cancelStallTimer() {
+        stallTimer?.let { h.removeCallbacks(it) }
+        stallTimer = null
+    }
+
+    private fun videoArrived() {
+        stallPolicy.onVideo()
+        cancelStallTimer()
+    }
+
+    /** First stall: dongle restart on the other band. Later stalls: dongle reset only (StallPolicy). */
+    private fun recover(why: String) {
+        if (!sm.isOpen()) return
+        cancelStallTimer()
+        val reason = when (stallPolicy.stalled()) {
+            StallPolicy.Decision.Use24g -> {
+                app.settings.bandFallback24g = true
+                DongleState.bandAuto24g = true
+                "$why: dongle restart on 2.4 GHz"
+            }
+            StallPolicy.Decision.Reset -> "$why: dongle reset"
+        }
+        AppLog.w("link", "stalled: $reason")
+        DongleState.lastError = reason
+        cancelConnectTimer()
+        connectPolicy.onOwnReset(SystemClock.elapsedRealtime())
+        dispatch(Event.ResetDongle(reason, DONGLE_RESET_HOLD_MS))
     }
 
     private fun onStateChanged(s: State) {
@@ -356,7 +409,11 @@ class LinkService : Service(), NativeLink.Listener {
     override fun onEvent(ev: Int, a: Long, b: Long, s: String?) {
         when (ev) {
             NativeLink.EV_FIRST_MESSAGE -> h.post { Marks.mark(Marks.M.FIRST_MESSAGE); dispatch(Event.DongleAlive) }
-            NativeLink.EV_FIRST_VIDEO -> h.post { Marks.mark(Marks.M.FIRST_VIDEO); dispatch(Event.VideoFrame) }
+            NativeLink.EV_FIRST_VIDEO -> h.post { Marks.mark(Marks.M.FIRST_VIDEO); videoArrived(); dispatch(Event.VideoFrame) }
+            // next phone session on the same link: the native side reports it only once per link
+            NativeLink.EV_VIDEO_RESUMED -> h.post {
+                if (sm.state is State.PhoneConnected) { videoArrived(); dispatch(Event.VideoFrame) }
+            }
             NativeLink.EV_FIRST_FRAME_RENDERED -> { Marks.mark(Marks.M.FIRST_FRAME); AppLog.i("video", "first frame, decode latency ${b / 1000} ms") }
             NativeLink.EV_VIDEO_SIZE -> { DongleState.videoW = a.toInt(); DongleState.videoH = b.toInt(); DongleState.changed() }
             NativeLink.EV_DECODER_NAME -> { DongleState.decoderName = s ?: ""; DongleState.decoderLowLatency = a == 1L; DongleState.changed(); AppLog.i("video", "decoder $s lowLatency=${a == 1L}") }
@@ -393,14 +450,18 @@ class LinkService : Service(), NativeLink.Listener {
             is DongleMessage.Plugged -> {
                 Marks.mark(Marks.M.PHONE_PLUGGED)
                 connectPolicy.reset()
+                stallPolicy.onPlugged(SystemClock.elapsedRealtime())
+                armStallWatch()
                 dispatch(Event.Plugged(m.phoneType))
             }
             DongleMessage.Unplugged -> {
                 connectPolicy.onUnplugged(SystemClock.elapsedRealtime())
+                val noPicture = stallPolicy.onUnplugged(SystemClock.elapsedRealtime())
                 stopMic()
                 DongleState.clearSession()
                 dispatch(Event.Unplugged)
-                scheduleConnect(connectPolicy.next())
+                if (noPicture) recover("phone left without sending a picture")
+                else scheduleConnect(connectPolicy.next())
             }
             is DongleMessage.Phase -> { DongleState.phase = m.value; DongleState.changed() }
             is DongleMessage.Command -> {

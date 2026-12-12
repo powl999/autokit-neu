@@ -1,7 +1,9 @@
 package app.neokit.link
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import app.neokit.R
 import app.neokit.protocol.Json
 import app.neokit.protocol.LinkStateMachine
 import org.json.JSONObject
@@ -25,6 +27,10 @@ object DongleState {
     @Volatile var phoneMac = ""
     @Volatile var linkType = ""
     @Volatile var phase = -1
+    /** Wi-Fi channel the dongle reports in its BoxSettings (36 = 5 GHz, 1–14 = 2.4 GHz); 0 = not reported. */
+    @Volatile var wifiChannel = 0
+    /** The session runs on 2.4 GHz because no picture came over 5 GHz (StallPolicy). */
+    @Volatile var bandAuto24g = false
     @Volatile var lastCommand = ""
     @Volatile var decoderName = ""
     @Volatile var decoderLowLatency = false
@@ -77,6 +83,7 @@ object DongleState {
             if (o.has("btName")) phoneName = o.optString("btName")
             if (o.has("btMacAddr")) phoneMac = o.optString("btMacAddr")
             if (o.has("cpuTemp")) cpuTemp = o.optString("cpuTemp")
+            if (o.has("WiFiChannel")) wifiChannel = o.optInt("WiFiChannel")
             val list = o.optJSONArray("DevList")
             if (list != null) {
                 pairedPhones = (0 until list.length()).map {
@@ -92,8 +99,17 @@ object DongleState {
             m["btMacAddr"]?.let { phoneMac = it }
             m["MDLinkType"]?.let { linkType = it }
             m["productType"]?.let { productType = it }
+            m["WiFiChannel"]?.let { wifiChannel = it.toIntOrNull() ?: 0 }
         }
         changed()
+    }
+
+    /** "5 GHz (Kanal 36)" as reported by the dongle, plus how the band was chosen. */
+    fun bandText(ctx: Context): String {
+        if (wifiChannel <= 0) return "—"
+        val band = if (wifiChannel <= 14) R.string.band_24g else R.string.band_5g
+        return ctx.getString(band) + " (" + ctx.getString(R.string.band_channel, wifiChannel) + ")" +
+            if (bandAuto24g) " – " + ctx.getString(R.string.band_auto) else ""
     }
 
     fun applyMedia(json: String) {

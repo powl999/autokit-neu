@@ -27,6 +27,7 @@ bool Link::start(int fd, int epIn, int epOut, Kind kind, int heartbeatMs) {
     kind_ = kind;
     heartbeatMs_ = heartbeatMs;
     firstMsg_ = false;
+    videoPending_ = false;
     txBuf_.resize(64 * 1024);
     running_ = true;
     reader_ = std::thread([this] { readerLoop(); });
@@ -159,10 +160,15 @@ void Link::heartbeatLoop() {
 void Link::dispatch(uint32_t type, const uint8_t* p, uint32_t len) {
     if (type == kVideo) {
         if (len < 20) return;
+        if (videoPending_) {
+            videoPending_ = false;
+            if (cb_.onEvent) cb_.onEvent(EV_VIDEO_RESUMED, nowUs(), 0, nullptr);
+        }
         uint32_t w = rd32(p), h = rd32(p + 4), ptsMs = rd32(p + 12);
         video().submit(p + 20, len - 20, int(w), int(h), ptsMs);
         return;
     }
+    if (type == kUnplugged) videoPending_ = true;
     if (type == kAudio) {
         if (len < 12) return;
         audio().onPacket(p, len);

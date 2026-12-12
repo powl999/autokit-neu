@@ -3,7 +3,7 @@
 Legende: ✅ erledigt und getestet · 🟡 umgesetzt, nur teilweise getestet · ⬜ offen · ❌ blockiert.
 „Getestet“ heißt immer: wo und wie. Was nicht dasteht, ist **ungetestet**.
 
-Testgeräte: Linux-PC mit Dongle (pyusb), Tablet Rebecco K30 (Android 15, Unisoc, 1280×800) statt Radio/Emulator, Handy Nothing Phone (3a) Pro mit Android Auto 18.3. **Das ESSGOO-Radio selbst wurde nie benutzt.** Die App lief am echten Dongle bisher nur über die PC-Brücke (Dongle am PC, App per `adb reverse`), nicht mit dem Dongle direkt am Android-USB.
+Testgeräte: Linux-PC mit Dongle (pyusb), Tablet Rebecco K30 (Android 15, Unisoc, 1280×800) statt Radio/Emulator, Handy Nothing Phone (3a) Pro mit Android Auto 18.3. **Das ESSGOO-Radio selbst wurde nie benutzt.** Die App lief am echten Dongle über die PC-Brücke (Dongle am PC, App per `adb reverse`) und einmal direkt am Android-USB des Radios (ohne Bild, siehe Phase 2), nicht mit dem Dongle direkt am Tablet.
 
 ## Phase 0 – Projekt, Build, Doku, Info-Seite, Mock
 
@@ -33,7 +33,9 @@ Testgeräte: Linux-PC mit Dongle (pyusb), Tablet Rebecco K30 (Android 15, Unisoc
 | Punkt | Stand | Nachweis |
 |---|---|---|
 | Nativer Link (Parser, Resync, Heartbeat) | ✅ | Mock (Socket) und echter Dongle über PC-Brücke (Socket) |
-| usbdevfs-Bulk direkt am Android-USB | ⬜ | **ungetestet** – Dongle hängt am PC; braucht OTG-Test am Tablet oder Radio |
+| usbdevfs-Bulk direkt am Android-USB | 🟡 | **Radio (MT8163, Android 13), 12.12. 13:08:** Dongle öffnen, Initialisierung, alle Antworten, Handy finden und `Plugged` klappen (0 Resyncs, 0 USB-Fehler). **Kein Bild**: Handy steckte, aber Phase 7/Video blieben aus (3×) – Ursache offen, siehe protokoll.md „Handy verbunden, aber kein Bild“ |
+| „Handy verbunden, aber kein Bild“: Erkennung, Neustart auf 2,4 GHz, sonst Dongle-Reset (`StallPolicy`) | 🟡 | 7 Unit-Tests; Mock 6/6. Am echten Dongle ungetestet (Dongle nach 14:38 nicht mehr am PC) |
+| Neues Handy-Profil auf derselben Verbindung: Zustand geht wieder auf „Streaming“ (sonst blieb „Handy verbunden, warte auf Bild“ stehen, obwohl Bild kam) | 🟡 | nativ gemeldet, Mock-Test; am echten Dongle ungetestet |
 | Zustandsautomat mit Backoff, Stille-Timeout, Permission, Ereignis-Warteschlange | ✅ | 9 Unit-Tests; Echtbetrieb über Brücke |
 | App-Neustart bei verbundenem Handy | ✅ | 3× über Brücke: Bild nach ~1,8 s, Handy bleibt verbunden |
 | Wiederverbindung nach Auflösungswechsel (Dongle-Reset) | ✅ | über Brücke: Bild 27 s nach Profilwechsel; Unit-Tests für die Regel „max. 1 Reset je Abbruch“ |
