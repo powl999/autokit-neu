@@ -69,6 +69,8 @@ class LinkService : Service(), NativeLink.Listener {
         }
         private const val NOTIF_ID = 1
         private const val CHANNEL = "link"
+        /** Host absence that makes the dongle re-enumerate (measured ~9 s until it drops off USB). */
+        const val DONGLE_RESET_HOLD_MS = 15_000L
 
         fun start(ctx: Context, reason: String) {
             val i = Intent(ctx, LinkService::class.java).putExtra("reason", reason)
@@ -291,7 +293,7 @@ class LinkService : Service(), NativeLink.Listener {
         msgs.forEach { NativeLink.send(it) }
         Marks.mark(Marks.M.INIT_SENT)
         AppLog.i("link", "init sent: ${cfg.width}x${cfg.height}@${cfg.fps} dpi=${cfg.dpi} mic=${cfg.micSource} 5g=${cfg.wifi5g}")
-        connectPolicy.reset()
+        connectPolicy.onInit()
         scheduleConnect(connectPolicy.next())
     }
 
@@ -376,6 +378,7 @@ class LinkService : Service(), NativeLink.Listener {
                 dispatch(Event.Plugged(m.phoneType))
             }
             DongleMessage.Unplugged -> {
+                connectPolicy.onUnplugged(SystemClock.elapsedRealtime())
                 stopMic()
                 DongleState.clearSession()
                 dispatch(Event.Unplugged)
@@ -388,7 +391,15 @@ class LinkService : Service(), NativeLink.Listener {
                 when (m.code) {
                     Cmd.START_RECORD_AUDIO -> startMic()
                     Cmd.STOP_RECORD_AUDIO -> stopMic()
-                    Cmd.DEVICE_NOT_FOUND, Cmd.CONNECT_DEVICE_FAILED -> if (sm.state == State.WaitingForPhone) scheduleConnect(connectPolicy.onNotFound())
+                    Cmd.DEVICE_NOT_FOUND, Cmd.CONNECT_DEVICE_FAILED -> if (sm.state == State.WaitingForPhone) {
+                        when (val a = connectPolicy.onNotFound(SystemClock.elapsedRealtime())) {
+                            is PhoneConnectPolicy.Action.Retry -> scheduleConnect(a.delayMs)
+                            PhoneConnectPolicy.Action.ResetDongle -> {
+                                cancelConnectTimer()
+                                dispatch(Event.ResetDongle("phone not found after session drop: dongle reset", DONGLE_RESET_HOLD_MS))
+                            }
+                        }
+                    }
                 }
             }
             is DongleMessage.Audio -> when (m.command) {
@@ -485,6 +496,15 @@ class LinkService : Service(), NativeLink.Listener {
         h.post {
             AppLog.i("link", "restart session: $reason")
             permissionPending = false
+            val cfg = sessionConfig()
+            val old = lastSession
+            val phoneUp = sm.state is State.PhoneConnected || sm.state is State.Streaming
+            if (phoneUp && old != null && (old.width != cfg.width || old.height != cfg.height || old.dpi != cfg.dpi || old.fps != cfg.fps)) {
+                // a new Open with another size drops the AA session and the dongle then cannot find
+                // the phone until it was reset (docs/protokoll.md)
+                dispatch(Event.ResetDongle("new video settings: dongle reset", DONGLE_RESET_HOLD_MS))
+                return@post
+            }
             dispatch(Event.Stop)
             dispatch(Event.Start)
         }

@@ -21,17 +21,12 @@ class LinkStateMachine(
         object Opening : State()
         object Starting : State()
         object WaitingForPhone : State()
-        data class PhoneConnected(val phoneType: Int) : State()
-        data class Streaming(val phoneType: Int) : State()
-        data class Backoff(val attempt: Int, val untilMs: Long, val reason: String) : State()
+        data class PhoneConnected(val phoneType: Int) : State() { override fun toString() = "PhoneConnected(${PhoneType.name(phoneType)})" }
+        data class Streaming(val phoneType: Int) : State() { override fun toString() = "Streaming(${PhoneType.name(phoneType)})" }
+        data class Backoff(val attempt: Int, val untilMs: Long, val reason: String) : State() { override fun toString() = "Backoff(#$attempt, $reason)" }
 
         val name: String get() = this::class.simpleName ?: "?"
-        override fun toString(): String = when (this) {
-            is PhoneConnected -> "PhoneConnected(${PhoneType.name(phoneType)})"
-            is Streaming -> "Streaming(${PhoneType.name(phoneType)})"
-            is Backoff -> "Backoff(#$attempt, $reason)"
-            else -> name
-        }
+        override fun toString(): String = name
     }
 
     sealed class Event {
@@ -48,6 +43,11 @@ class LinkStateMachine(
         data class Plugged(val phoneType: Int) : Event()
         object Unplugged : Event()
         object VideoFrame : Event()
+        /**
+         * Close the link and stay away [holdMs]: without a host the dongle re-enumerates and resets
+         * its phone search (measured: needed after a resolution change dropped the AA session).
+         */
+        data class ResetDongle(val reason: String, val holdMs: Long) : Event()
         /** A timer scheduled via [Effect.Timer] fired. */
         data class Timeout(val token: Int) : Event()
     }
@@ -127,6 +127,13 @@ class LinkStateMachine(
                     else -> {}
                 }
                 maybeResetAttempts()
+            }
+            is Event.ResetDongle -> if (isOpen()) {
+                fx += Effect.CloseTransport
+                stableSinceMs = -1
+                backoffToken = ++timerToken
+                go(State.Backoff(attempt, now() + e.holdMs, e.reason))
+                fx += Effect.Timer(backoffToken, e.holdMs)
             }
             is Event.Timeout -> when (e.token) {
                 startToken -> if (state == State.Starting) {

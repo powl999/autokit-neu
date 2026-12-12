@@ -373,6 +373,9 @@ def handle_cmd_file(cmd_file, d, rec, state):
             d.write(send_file("/tmp/night_mode", struct.pack("<I", int(parts[1]))))
         elif parts[0] == "raw" and len(parts) >= 2:
             d.write(bytes.fromhex(parts[1]))
+        elif parts[0] == "msg" and len(parts) >= 2:
+            # msg <type> [payload-hex]: framed message, type decimal or 0x..
+            d.write(msg(int(parts[1], 0), bytes.fromhex(parts[2]) if len(parts) > 2 else b""))
         rec.say("cmd-file: " + line)
 
 

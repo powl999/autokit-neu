@@ -172,6 +172,23 @@ class LinkStateMachineTest {
 
     private fun timers(fx: List<LinkStateMachine.Effect>) = fx.filterIsInstance<LinkStateMachine.Effect.Timer>()
 
+    @Test fun resetDongleHoldsThenReopens() {
+        sm.handle(LinkStateMachine.Event.Start)
+        sm.handle(LinkStateMachine.Event.DongleAttached)
+        sm.handle(LinkStateMachine.Event.TransportOpened)
+        sm.handle(LinkStateMachine.Event.DongleAlive)
+        sm.handle(LinkStateMachine.Event.Plugged(5))
+        val fx = sm.handle(LinkStateMachine.Event.ResetDongle("test", 15_000))
+        assertTrue(LinkStateMachine.Effect.CloseTransport in fx)
+        assertTrue(sm.state is LinkStateMachine.State.Backoff)
+        val timer = timers(fx).single()
+        assertEquals(15_000L, timer.delayMs)
+        assertTrue(LinkStateMachine.Effect.OpenTransport in sm.handle(LinkStateMachine.Event.Timeout(timer.token)))
+        assertEquals(LinkStateMachine.State.Opening, sm.state)
+        // ignored when not open
+        assertEquals(emptyList(), sm.handle(LinkStateMachine.Event.ResetDongle("again", 15_000)))
+    }
+
     @Test fun happyPath() {
         assertTrue(LinkStateMachine.Effect.FindDongle in sm.handle(LinkStateMachine.Event.Start))
         assertEquals(LinkStateMachine.State.NoDongle, sm.state)

@@ -60,6 +60,26 @@ class PhoneConnectPolicyTest {
         assertEquals(listOf(1_000L, 8_000, 8_000, 15_000, 15_000, 30_000, 30_000, 30_000), seq)
         p.reset()
         assertEquals(1_000L, p.next())
-        assertEquals(5_000L, p.onNotFound())
+    }
+
+    @Test
+    fun resetOnlyOncePerUnplugged() {
+        val p = PhoneConnectPolicy()
+        p.onInit()
+        // phone simply absent: never reset
+        repeat(5) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(it * 5_000L)) }
+        p.onUnplugged(100_000)
+        assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(101_000))
+        assertEquals(PhoneConnectPolicy.Action.ResetDongle, p.onNotFound(106_000))
+        p.onInit()
+        repeat(5) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(130_000L + it * 5_000)) }
+    }
+
+    @Test
+    fun noResetLongAfterUnplugged() {
+        val p = PhoneConnectPolicy()
+        p.onUnplugged(0)
+        assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(200_000))
+        assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(205_000))
     }
 }
