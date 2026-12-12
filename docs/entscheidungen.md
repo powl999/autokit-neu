@@ -12,6 +12,7 @@ Offene Punkte aus dem Auftrag, selbst entschieden. Jede Entscheidung mit Grund; 
 - Geräteinfo-Export und Diagnose-Bericht sind fest Deutsch (sie sind für Paul, nicht für Endnutzer).
 
 ## Projekt- und Git-Struktur
+- Projektordner **`~/claude/autokit-neu`** (auf Pauls Hinweis von `~/projects/autokit-neu` dorthin verschoben, wie die anderen Projekte). Build-Caches wurden beim Umzug gelöscht und neu erzeugt.
 - Ein Git-Repo im Projektordner, Branch `main`. Lokale Git-Identität „Paul <paul@neokit.local>“ nur in diesem Repo, damit keine echte Mailadresse in die Historie gelangt.
 - Ein Commit pro Phase (Phasen 0–3 sind ausnahmsweise in einem Commit zusammengefasst, siehe fortschritt.md).
 - Zusätzlich zur vorgegebenen Struktur ein Gradle-Modul **`protocol/`** (reines Kotlin/JVM, keine Android-Abhängigkeit): Protokoll, Zustandsautomat, Profile, Tastenzuordnung, Mock-Dongle. Grund: Unit-Tests laufen ohne Gerät, und Phase 8 (CarPlay) kann dort ergänzt werden, ohne die App anzufassen. Liegt im Projektordner, verletzt also nicht „nichts außerhalb anlegen“.

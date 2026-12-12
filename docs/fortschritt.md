@@ -11,7 +11,7 @@ Testgeräte: Linux-PC mit Dongle (pyusb), Tablet Rebecco K30 (Android 15, Unisoc
 |---|---|---|
 | Projektstruktur `app/ native/ tools/ docs/ tests/` (+ `protocol/`, siehe entscheidungen.md) | ✅ | – |
 | Gradle-Build (AGP 9.2.1, Kotlin 2.3, NDK 27, CMake), APK ~3,3 MB | ✅ | `./gradlew --offline :app:assembleDebug` |
-| Unit-Tests ohne Gerät | ✅ | `./gradlew --offline :protocol:test` → 38 Tests, 0 Fehler |
+| Unit-Tests ohne Gerät | ✅ | `./gradlew --offline :protocol:test` → 42 Tests, 0 Fehler |
 | Lint mit `NewApi` als Fehler (minSdk 26) | ✅ | `:app:lintDebug` → 0 Fehler |
 | Info-Seite + Export | 🟡 | auf K30 angezeigt; Export-Dialog nicht durchgeklickt |
 | Mock-Dongle (Testvideo + Testtöne) | ✅ | Unit-Test; `tests/e2e/app_mock.sh` auf K30: 6/6 PASS |
@@ -83,7 +83,20 @@ Testgeräte: Linux-PC mit Dongle (pyusb), Tablet Rebecco K30 (Android 15, Unisoc
 
 ## Messreihe Auflösung/DPI
 
-(wird nach Abschluss von probe3/probe4 eingetragen)
+Am PC mit dem echten Dongle (`tools/out/probe3`, `probe4`; zwischen den Messungen 16 s Pause für den Dongle-Reset):
+
+| Angefragt | dpi | Rahmen von AA | Handy verbunden nach | Layout |
+|---|---|---|---|---|
+| 1024×600 | 160 | 1280×720, UI mittig 1024×600 | 2,3 s | Karte + Medien, Leiste seitlich |
+| 1280×720 | 160 | 1280×720 | 9,1 s | dto. |
+| 1280×800 | 160 | 1920×1080, UI mittig 1280×800 | 8,8 s | dto. |
+| 1920×720 | 160 | 1920×1080, UI mittig 1920×720 | 9,0 s | dto. |
+| 1920×1080 | 160 | 1920×1080 | 8,6 s | dto. |
+| 1280×720 | 200 | 1280×720 | 8,8 s | Leiste seitlich (1024 dp) |
+| 1280×720 | 240 | 1280×720 | 8,9 s | Leiste unten (853 dp) |
+| 800×480 | 160 | ungültig (altes Video der Vorsitzung) | – | – |
+
+Folge für die App: Profilvorschlag = genau die Bildschirmfläche; die App schneidet sie aus dem Standardrahmen aus (`VideoFit`, 3 Unit-Tests). **Am Gerät noch nicht angesehen** (Tablet war gesperrt), Touch-Umrechnung dabei ungetestet.
 
 ## Commits
 

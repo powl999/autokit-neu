@@ -128,9 +128,12 @@ Reihenfolge (übernommen nach [N], vom Dongle akzeptiert [T]):
 | Android Auto schickt kaum Keyframes (2 IDR in 120 s) → Decoder darf beim Surface-Wechsel nicht neu erzeugt werden | [T] cap3 | bestätigt |
 | 1280×720@30 angefordert → 1280×720 geliefert, ~26 Bilder/s im Mittel, max. 45 KB, Ø 1,9 KB pro Bild | [T] cap3 | bestätigt |
 | 800×480 (120 dpi) angefordert → 800×480 geliefert | [T] probe1 | bestätigt |
-| Andere Größen (1024×600, 1280×800, 1920×720, 1920×1080) | [T] probe1/2 | **offen** – Messungen ungültig, weil das Handy nach dem Sitzungswechsel nicht wieder verbunden hat |
-| Breitbild-Layout (Karte + Medienkarte nebeneinander) bei 1280×720/160 dpi (= 1280 dp) und 800×480/120 dpi (= 1066 dp) | [T] Standbilder | bestätigt |
-| Schwelle, ab der AA vom schmalen ins breite Layout wechselt | – | **offen**, `LayoutRules` bleibt deshalb leer |
+| 1024×600 → Rahmen 1280×720; 1280×800 → 1920×1080; 1920×720 → 1920×1080; 1920×1080 → 1920×1080 (je 160 dpi) | [T] probe3 | bestätigt (je 1 Messung) |
+| Regel: AA sendet nur 800×480 / 1280×720 / 1920×1080, den kleinsten Standardrahmen, der die angefragte Größe enthält | [T] probe3 | bestätigt für die 6 gemessenen Größen; andere Größen vermutet |
+| AA zeichnet seine Oberfläche **mittig in der angefragten Größe**, der Rest des Rahmens ist schwarz (z. B. 1024×600 bei x 128, y 60 im 1280×720-Rahmen) | [T] Standbilder probe3 | bestätigt → App schneidet die Mitte aus |
+| Touch-Koordinaten bei ausgeschnittenem Bild (bezogen auf angefragte Fläche oder ganzen Rahmen) | – | **offen**, App rechnet auf die angefragte Fläche um; Test am Gerät steht aus |
+| Geteiltes Layout (Karte + Medienkarte) mit Leiste **seitlich** bei 1024, 1066, 1083 und 1280 dp; mit Leiste **unten** bei 853 dp (1280×720 @240) | [T] Standbilder | bestätigt |
+| Genaue Schwelle seitlich/unten (zwischen 853 und 1024 dp) und ob unter ~800 dp ein einspaltiges Layout kommt | – | **offen** |
 
 ## Audio
 
