@@ -69,17 +69,23 @@ Testgeräte: Linux-PC mit Dongle (pyusb), Tablet Rebecco K30 (Android 15, Unisoc
 | Assistent-/Auflegen-Taste | 🟡 | System fängt sie auf dem Tablet ab; am Radio nur über Bedienungshilfe oder Hersteller-Broadcast (ungetestet) |
 | Hersteller-Broadcasts, Anlernmodus | 🟡 | implementiert; am Radio ungetestet |
 | Diagnose (Zustand, FPS, Latenz, Bitrate, Decoder-Last, Fehler, Zeitmarken, Log) | ✅ | K30, Mock und echtes AA |
-| Log-Export auf Datei/USB-Stick | 🟡 | Datei-Dialog + Downloads implementiert; nicht durchgeklickt |
+| Log-Export auf Datei/USB-Stick | ✅/🟡 | K30: Dialog → Downloads, 117 KB mit allen Abschnitten (Testdatei danach gelöscht); USB-Stick ungetestet |
 
 ## Phase 6 – UI, Launcher, Nachtmodus
 
 | Punkt | Stand | Nachweis |
 |---|---|---|
-| Glas-Optik mit Effektstufen, Tag/Nacht-Paletten | 🟡 | K30 (Stufe „reduziert“), Tag und Nacht angesehen; Ruckel-Messung (gfxinfo) offen, Tablet war gesperrt |
-| Deutsch/Englisch | 🟡 | Deutsch auf K30 geprüft; Englisch nur gebaut |
-| Launcher-Modus | ⬜ | ungetestet (Shell darf den Alias nicht schalten, UI-Test wartet auf entsperrtes Tablet) |
+| Glas-Optik mit Effektstufen, Tag/Nacht-Paletten | ✅ | K30, gfxinfo beim Scrollen der Einstellungen (12 Wischer): aus 270 Bilder/0,4 % ruckelig/Median 14 ms; reduziert 280/0,7 %/18 ms; voll 271/0,4 %/19 ms |
+| Deutsch/Englisch | ✅ | K30: Umschalten in beide Richtungen; Fehler gefunden und behoben: Hauptschirm/Benachrichtigung blieben in alter Sprache, Videofläche blieb nach Neuaufbau leer (jetzt Keyframe-Anforderung) |
+| Launcher-Modus | ✅/🟡 | K30: Schalter an → NeoKit erscheint in der System-Auswahl „Standard-Startbildschirm“, aus → verschwindet. Als Standard gesetzt wurde nichts (Pauls Tablet) |
 | Nachtmodus (Zeit/Sensor/System) | 🟡 | manuell Tag/Nacht auf K30 ✅; Sensor/Zeit ungetestet |
-| Autostart-Test | ⬜ | braucht Neustart des Tablets + Entsperren durch Paul |
+| Autostart-Test | ⬜ | ungetestet. Echter Neustart braucht Pauls PIN; ein von der Shell gesendeter Boot-Broadcast erreicht den Empfänger, bekommt aber (anders als der echte) keine Freigabe für den Vordergrunddienst → nicht aussagekräftig |
+
+## Echtbetrieb K30 über PC-Brücke (12.12.)
+
+- CPU ~22–25 % eines Kerns (1280×800 aus 1920×1080-Rahmen, Karte + Musik), Java-Heap 6 MB, nativ 10 MB. USB-Direktweg ungemessen.
+- `tests/e2e/app_bridge.sh`: 6/6 PASS (neue Sitzung, Dongle antwortet, Streaming, erstes Bild +9,3 s nach Start, IDR, Brücke). Skript vorher korrigiert: prüfte alte Logzeilen mit, verlor Native-Log (256-KiB-Puffer).
+- Ausschnitt + Touch bei 1280×800: ✅ (siehe protokoll.md).
 
 ## Messreihe Auflösung/DPI
 
