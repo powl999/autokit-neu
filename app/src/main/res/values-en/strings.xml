@@ -196,7 +196,7 @@
     <string name="pn_aa800">AA standard 800x480, small UI</string>
     <string name="pn_aa720">AA standard 720p</string>
     <string name="pn_aa720big">AA standard 720p, larger UI</string>
-    <string name="pn_aa1080">AA standard 1080p (untested)</string>
+    <string name="pn_aa1080">AA standard 1080p</string>
     <string name="note_frame_size">Android Auto sends %1$d x %2$d, NeoKit cuts out the centre %3$d x %4$d (measured).</string>
     <string name="note_scaled">Reduced to %1$d x %2$d for the decoder/device, scaled up.</string>
     <string name="note_rail_bottom">Only %1$d dp wide: Android Auto puts the bar at the bottom (measured at 853 dp; side bar from 1024 dp).</string>

@@ -96,7 +96,7 @@ Am PC mit dem echten Dongle (`tools/out/probe3`, `probe4`; zwischen den Messunge
 | 1280×720 | 240 | 1280×720 | 8,9 s | Leiste unten (853 dp) |
 | 800×480 | 160 | ungültig (altes Video der Vorsitzung) | – | – |
 
-Folge für die App: Profilvorschlag = genau die Bildschirmfläche; die App schneidet sie aus dem Standardrahmen aus (`VideoFit`, 3 Unit-Tests). **Am Gerät noch nicht angesehen** (Tablet war gesperrt), Touch-Umrechnung dabei ungetestet.
+Folge für die App: Profilvorschlag = genau die Bildschirmfläche; die App schneidet sie aus dem Standardrahmen aus (`VideoFit`). Auf K30 über die Brücke geprüft: 1280×800 aus 1920×1080 füllt den Bildschirm, Touch trifft (Umrechnung siehe protokoll.md). Der Dongle-Reset nach Profilwechsel klappte 3 von 4 Mal sofort, einmal erst nach längerer Pause → zweiter Reset mit 30 s eingebaut (Wirksamkeit des zweiten Resets in der App ungetestet).
 
 ## Commits
 

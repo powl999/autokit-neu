@@ -17,9 +17,13 @@ data class VideoFit(
     val contentW: Float,
     val contentH: Float,
 ) {
-    /** Touch position in surface coordinates -> 0..1 within the content. */
-    fun normX(x: Float) = ((x - contentLeft) / contentW).coerceIn(0f, 1f)
-    fun normY(y: Float) = ((y - contentTop) / contentH).coerceIn(0f, 1f)
+    /**
+     * Touch position (surface coordinates) -> value sent to the dongle. Measured with a cropped
+     * 1280x800 area in a 1920x1080 frame: the dongle wants the position inside the visible area,
+     * divided by the whole frame size (tested on two targets). Without crop this is plain x / width.
+     */
+    fun normX(x: Float) = ((x - contentLeft) / surfaceW).coerceIn(0f, 1f)
+    fun normY(y: Float) = ((y - contentTop) / surfaceH).coerceIn(0f, 1f)
 
     companion object {
         fun compute(frameW: Int, frameH: Int, reqW: Int, reqH: Int, areaW: Int, areaH: Int): VideoFit {

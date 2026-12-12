@@ -227,6 +227,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         val svc = LinkService.instance ?: return
         if (DongleState.state !is State.Streaming) return
         val f = fit ?: return
+        if (AppLog.verbose && ev.actionMasked == MotionEvent.ACTION_DOWN) AppLog.i("touch", "down %.0f,%.0f -> %.3f,%.3f (surface %dx%d, %s)".format(ev.x, ev.y, f.normX(ev.x), f.normY(ev.y), f.surfaceW, f.surfaceH, app.settings.touchMode))
         if (app.settings.touchMode == "multi") {
             val n = ev.pointerCount
             val xs = FloatArray(n) { f.normX(ev.getX(it)) }

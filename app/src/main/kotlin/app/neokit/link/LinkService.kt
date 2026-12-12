@@ -406,9 +406,9 @@ class LinkService : Service(), NativeLink.Listener {
                     Cmd.DEVICE_NOT_FOUND, Cmd.CONNECT_DEVICE_FAILED -> if (sm.state == State.WaitingForPhone) {
                         when (val a = connectPolicy.onNotFound(SystemClock.elapsedRealtime())) {
                             is PhoneConnectPolicy.Action.Retry -> scheduleConnect(a.delayMs)
-                            PhoneConnectPolicy.Action.ResetDongle -> {
+                            is PhoneConnectPolicy.Action.ResetDongle -> {
                                 cancelConnectTimer()
-                                dispatch(Event.ResetDongle("phone not found after session drop: dongle reset", DONGLE_RESET_HOLD_MS))
+                                dispatch(Event.ResetDongle("phone not found after session drop: dongle reset", a.holdMs))
                             }
                         }
                     }
@@ -514,6 +514,7 @@ class LinkService : Service(), NativeLink.Listener {
             if (phoneUp && old != null && (old.width != cfg.width || old.height != cfg.height || old.dpi != cfg.dpi || old.fps != cfg.fps)) {
                 // a new Open with another size drops the AA session and the dongle then cannot find
                 // the phone until it was reset (docs/protokoll.md)
+                connectPolicy.onOwnReset(SystemClock.elapsedRealtime())
                 dispatch(Event.ResetDongle("new video settings: dongle reset", DONGLE_RESET_HOLD_MS))
                 return@post
             }

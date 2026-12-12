@@ -71,16 +71,28 @@ class PhoneConnectPolicyTest {
     }
 
     @Test
-    fun resetOnlyOncePerUnplugged() {
+    fun atMostTwoResetsPerUnplugged() {
         val p = PhoneConnectPolicy()
         p.onInit()
         // phone simply absent: never reset
         repeat(5) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(it * 5_000L)) }
         p.onUnplugged(100_000)
         assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(101_000))
-        assertEquals(PhoneConnectPolicy.Action.ResetDongle, p.onNotFound(106_000))
+        assertEquals(PhoneConnectPolicy.Action.ResetDongle(15_000), p.onNotFound(106_000))
         p.onInit()
-        repeat(5) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(130_000L + it * 5_000)) }
+        repeat(5) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(125_000L + it * 5_000)) }
+        assertEquals(PhoneConnectPolicy.Action.ResetDongle(30_000), p.onNotFound(150_000))
+        p.onInit()
+        repeat(20) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(185_000L + it * 5_000)) }
+    }
+
+    @Test
+    fun ownResetCountsAsFirst() {
+        val p = PhoneConnectPolicy()
+        p.onOwnReset(0)
+        p.onInit()
+        repeat(5) { assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(20_000L + it * 5_000)) }
+        assertEquals(PhoneConnectPolicy.Action.ResetDongle(30_000), p.onNotFound(45_000))
     }
 
     @Test
@@ -100,7 +112,9 @@ class VideoFitTest {
         assertEquals(1280 to 720, f.surfaceW to f.surfaceH)
         assertEquals(128f, f.contentLeft)
         assertEquals(60f, f.contentTop)
-        assertEquals(0.5f, f.normX(128f + 512f))
+        // measured mapping: position inside the visible area / whole frame size
+        assertEquals(0f, f.normX(128f))
+        assertEquals(0.4f, f.normX(128f + 512f))
         assertEquals(0f, f.normX(10f))
     }
 

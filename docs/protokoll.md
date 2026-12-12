@@ -131,8 +131,8 @@ Reihenfolge (übernommen nach [N], vom Dongle akzeptiert [T]):
 | 1024×600 → Rahmen 1280×720; 1280×800 → 1920×1080; 1920×720 → 1920×1080; 1920×1080 → 1920×1080 (je 160 dpi) | [T] probe3 | bestätigt (je 1 Messung) |
 | Regel: AA sendet nur 800×480 / 1280×720 / 1920×1080, den kleinsten Standardrahmen, der die angefragte Größe enthält | [T] probe3 | bestätigt für die 6 gemessenen Größen; andere Größen vermutet |
 | AA zeichnet seine Oberfläche **mittig in der angefragten Größe**, der Rest des Rahmens ist schwarz (z. B. 1024×600 bei x 128, y 60 im 1280×720-Rahmen) | [T] Standbilder probe3 | bestätigt → App schneidet die Mitte aus |
-| Touch-Koordinaten bei ausgeschnittenem Bild (bezogen auf angefragte Fläche oder ganzen Rahmen) | – | **offen**, App rechnet auf die angefragte Fläche um; Test am Gerät steht aus |
-| Geteiltes Layout (Karte + Medienkarte) mit Leiste **seitlich** bei 1024, 1066, 1083 und 1280 dp; mit Leiste **unten** bei 853 dp (1280×720 @240) | [T] Standbilder | bestätigt |
+| Touch bei ausgeschnittenem Bild: Position **innerhalb der sichtbaren Fläche**, geteilt durch die **Rahmengröße** (1280×800 in 1920×1080: Pause-Knopf links unten und „Report“ rechts oben treffen; Bezug auf ganzen Rahmen oder auf Fläche/Fläche trifft nicht) | [T] App über Brücke | bestätigt (2 Ziele, je mehrfach) |
+| Geteiltes Layout (Karte + Medienkarte) mit Leiste **seitlich** bei 1024×576, 1024×600, 1066×640, 1083×609 und 1280×720 dp; Leiste **unten** bei 853×480 dp (1280×720 @240) und 1083×677 dp (1280×800 @189) | [T] Standbilder | bestätigt → die Lage hängt nicht nur von der Breite ab, offenbar auch vom Seitenverhältnis |
 | Genaue Schwelle seitlich/unten (zwischen 853 und 1024 dp) und ob unter ~800 dp ein einspaltiges Layout kommt | – | **offen** |
 
 ## Audio
