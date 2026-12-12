@@ -97,7 +97,7 @@ class SettingsActivity : BaseActivity() {
         // UI
         c = ui.card(col, getString(R.string.sec_ui))
         ui.choice(c, getString(R.string.set_language), listOf("de" to "Deutsch", "en" to "English", "system" to getString(R.string.lang_system)), st.language) {
-            st.language = it; recreate()
+            st.language = it; LinkService.instance?.refreshNotification(); recreate()
         }
         ui.choice(c, getString(R.string.set_theme), listOf("auto" to getString(R.string.theme_auto), "day" to getString(R.string.theme_day), "night" to getString(R.string.theme_night)), st.themeMode) {
             st.themeMode = it; Night.evaluate()

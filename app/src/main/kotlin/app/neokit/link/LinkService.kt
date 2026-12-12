@@ -181,7 +181,7 @@ class LinkService : Service(), NativeLink.Listener {
         val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
-        return b.setSmallIcon(R.drawable.ic_notif).setContentTitle(getString(R.string.app_name)).setContentText(text)
+        return b.setSmallIcon(R.drawable.ic_notif).setContentTitle(lctx().getString(R.string.app_name)).setContentText(text)
             .setContentIntent(pi).setOngoing(true).setOnlyAlertOnce(true).build()
     }
 
@@ -340,7 +340,13 @@ class LinkService : Service(), NativeLink.Listener {
         KeyRouter.onLinkState(s is State.Streaming || s is State.PhoneConnected)
     }
 
-    fun stateText(s: State = sm.state): String = stateText(this, s)
+    /** Fresh language context, so a language switch also reaches the notification. */
+    private fun lctx(): Context = Lang.wrap(applicationContext)
+
+    fun stateText(s: State = sm.state): String = stateText(lctx(), s)
+
+    /** After a language switch. */
+    fun refreshNotification() = updateNotification(stateText())
 
     // ---------------------------------------------------------------- native callbacks (native threads)
     override fun onControl(type: Int, payload: ByteArray) {

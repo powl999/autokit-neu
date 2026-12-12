@@ -45,6 +45,7 @@ abstract class BaseActivity : Activity() {
     val app get() = application as NeoKitApp
     lateinit var ui: UiBuilder
     private val nightListener: (Boolean) -> Unit = { rerender() }
+    private var langAtCreate = ""
 
     /** Rebuild after day/night switch, keeping the scroll position. */
     fun rerender() {
@@ -67,11 +68,14 @@ abstract class BaseActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ui = UiBuilder(this)
+        langAtCreate = app.settings.language
         Night.addListener(nightListener)
     }
 
     override fun onResume() {
         super.onResume()
+        // language changed in another screen: rebuild with the new resources
+        if (app.settings.language != langAtCreate) { recreate(); return }
         applyImmersive()
     }
 

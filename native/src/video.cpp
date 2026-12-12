@@ -64,6 +64,9 @@ void VideoDecoder::setSurface(ANativeWindow* window) {
     if (codec_) {
         if (window && AMediaCodec_setOutputSurface(codec_, window) == AMEDIA_OK) {
             LOGI("video: output surface switched");
+            // AA sends no frames while its screen is static: fetch a key frame so the new
+            // surface is not left empty (measured: Spotify paused -> black after rotation/recreate)
+            requestKey();
         } else {
             destroyCodec();
             waitKey_ = true;
