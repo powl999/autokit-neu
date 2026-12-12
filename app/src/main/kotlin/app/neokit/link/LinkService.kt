@@ -259,12 +259,22 @@ class LinkService : Service(), NativeLink.Listener {
         }
     }
 
+    /**
+     * If the user made NeoKit the default app for the dongle, Android grants the permission itself
+     * when the dongle (re)appears, slightly after the attach broadcast. Wait briefly so no dialog
+     * pops up after every dongle reset; ask only if it is still missing.
+     */
     private fun requestPermission() {
         if (permissionPending) return
-        val dev = usbTransport.find() ?: return
         permissionPending = true
-        AppLog.i("link", "requesting USB permission")
-        usbTransport.requestPermission(dev)
+        h.postDelayed({
+            val dev = usbTransport.find()
+            when {
+                dev == null -> { permissionPending = false; dispatch(Event.DongleDetached) }
+                usbTransport.hasPermission(dev) -> { permissionPending = false; dispatch(Event.PermissionGranted) }
+                else -> { AppLog.i("link", "requesting USB permission"); usbTransport.requestPermission(dev) }
+            }
+        }, 1_500)
     }
 
     private fun closeTransport() {

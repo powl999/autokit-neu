@@ -57,7 +57,7 @@ Kein fremder Code wurde übernommen; Fremdprojekte dienten nur als Nachschlagewe
 | 2 | Plugged | ← | phoneType (5 = Android Auto, 3 = CarPlay), optional wifi (1) | [T][N] | bestätigt für (5,1) |
 | 3 | Phase | ← | u32; beobachtet 7 (Verbindungsaufbau), 8 (läuft) | [T] | bestätigt (Bedeutung vermutet) |
 | 4 | Unplugged | ← | leer | [T][N] | bestätigt |
-| 5 | Touch | → | action(14 down/15 move/16 up), x, y (0..10000), flags | [N] | vermutet (noch nicht am echten Gerät getestet) |
+| 5 | Touch | → | action(14 down/15 move/16 up), x, y (0..10000), flags | [N][T] | bestätigt (Tippen auf Play/Pause in AA wirkt) |
 | 6 | Video | ← | 20 Byte Kopf + H.264 Annex-B | [T] | bestätigt, siehe unten |
 | 7 | Audio | ↔ | 12 Byte Kopf (decodeType, volume float, audioType) + PCM, 1 Byte Befehl oder 4 Byte Lautstärke-Dauer | [T][N] | bestätigt für PCM/Befehle, Lautstärke vermutet |
 | 8 | Command | ↔ | u32 Code | [T][N] | bestätigt |
@@ -67,7 +67,7 @@ Kein fremder Code wurde übernommen; Fremdprojekte dienten nur als Nachschlagewe
 | 0x12 | BtPairedList | ← | `MAC` + Name, durch `|` getrennt | [T] | bestätigt |
 | 0x14 | ManufacturerInfo | ← | | [N] | vermutet, nicht beobachtet |
 | 0x15 | CloseDongle | → | leer | [N] | vermutet |
-| 0x17 | MultiTouch | → | je Finger: x float, y float (0..1), action (0 up,1 down,2 move), id | [N] | vermutet, ungetestet |
+| 0x17 | MultiTouch | → | je Finger: x float, y float (0..1), action (0 up, 1 down, 2 move), id | [N][T] | bestätigt für 1 Finger; Gesten mit 2 Fingern ungetestet |
 | 0x19 | BoxSettings | ↔ | JSON | [T][N] | bestätigt |
 | 0x2A | MediaData | ← | u32 Untertyp + Daten: 1 = JSON (Titel, App, Zeit), 2 = PNG-Albumcover | [T] | bestätigt |
 | 0x99 | SendFile | → | u32 Namenslänge, Name (mit 0), u32 Datenlänge, Daten | [N][G] | Format bestätigt (Dongle verarbeitet Init weiter); Wirkung einzelner Dateien offen |
@@ -82,13 +82,15 @@ Kein fremder Code wurde übernommen; Fremdprojekte dienten nur als Nachschlagewe
 
 | Code | Bedeutung | Quelle | Sicherheit |
 |---|---|---|---|
-| 7 / 15 | Mikrofon Radio / Dongle | [N], Dongle meldet 7 zurück | vermutet / 7 bestätigt als Echo |
-| 12 | Keyframe anfordern | [N] | vermutet, Wirkung ungetestet |
-| 16 / 17 | Nacht / Tag | [N] | vermutet, ungetestet |
-| 18, 19, 502, 505 | vom Dongle gesendet, Bedeutung unbekannt | [T] | offen |
+| 1 / 2 | startRecordAudio / stopRecordAudio (Dongle → Host) | [T] | bestätigt (Assistent-Taste in AA) |
+| 7 / 15 | Mikrofon Radio / Dongle | [N], Dongle meldet 7 zurück | 7 bestätigt (Radio-Mikro wird angefordert); 15 ungetestet |
+| 12 | Keyframe anfordern | [N][T] | **bestätigt**: IDR mit SPS/PPS kommt ~0,5 s später (2× reproduziert) |
+| 16 / 17 | Nacht / Tag (zusammen mit SendFile `/tmp/night_mode`) | [N][T] | gesendet, **keine sichtbare Wirkung** in AA beobachtet (AA blieb dunkel); offen |
+| 18, 19, 502, 505 | vom Dongle gesendet, Bedeutung unbekannt (18 kurz nach Videostart, 19 nach Open bei laufender Sitzung) | [T] | offen |
 | 23 | Audio nicht ans Auto übertragen | [N] | vermutet |
 | 24 / 25 | WLAN 2,4 / 5 GHz | [N] | vermutet |
-| 200–205 | Medien-Tasten (200 Play/Pause, 201 Play, 202 Pause, 204 Next, 205 Prev) | [N] | 202 bestätigt (Musik pausiert bei Test) |
+| 100/101, 104/105, 106, 113/114 | links/rechts, Auswahl, zurück, hoch/runter | [N] | vermutet, ungetestet |
+| 200–205 | 200 Home, 201 Play, 202 Pause, 203 Play/Pause, 204 Weiter, 205 Zurück | [N] | 202 bestätigt (Musik pausiert), Rest ungetestet |
 | 300 / 301 | Anruf annehmen / auflegen | [N] | vermutet |
 | 500 | requestVideoFocus | [T][N] | bestätigt (vom Dongle) |
 | 1000 | wifiEnable | [T] | bestätigt (vom Dongle) |
@@ -108,8 +110,11 @@ Reihenfolge (übernommen nach [N], vom Dongle akzeptiert [T]):
 | Dongle antwortet nach < 1,1 s mit wifiEnable, Namen, Paired-Liste, Version, BoxSettings, Open-Echo | [T] cap1, cap3 | bestätigt |
 | Ohne wifiConnect (1002) kein Scan nach dem Handy | [T] cap2 | bestätigt |
 | Nach wifiConnect: scanningDevice → Plugged nach ~3,5 s → Phase 7 → Phase 8 → erstes Video nach ~5,3 s | [T] cap3 | bestätigt (1 Messung) |
-| Neues `Open` bei verbundenem Handy: Dongle schickt sofort altes Video weiter, dann Unplugged; danach findet er das Handy oft nicht mehr (1005) | [T] probe1/probe2 | bestätigt (mehrfach); Ursache offen |
-| Wiederholtes wifiConnect (alle 8–30 s) holt das Handy in einigen Fällen zurück | [T] probe2 | teilweise bestätigt; in 4 von 6 Fällen nicht innerhalb 85 s |
+| Neues `Open` mit **gleicher** Größe bei verbundenem Handy (App-Neustart): Sitzung läuft weiter, Bild sofort | [T] App über PC-Brücke, 3× | bestätigt |
+| Neues `Open` mit **anderer** Größe bei verbundenem Handy: kurz altes Video, dann Unplugged; danach antwortet jeder wifiConnect nach ~0,3 s mit deviceNotFound (1005) | [T] probe1/2, App | bestätigt (mehrfach) |
+| In diesem Zustand helfen weder wifiConnect-Wiederholung (2,5 min) noch erneutes Senden der Init-Sequenz | [T] App | bestätigt |
+| Ohne Host (kein Heartbeat, Interface frei) meldet sich der Dongle nach ~9 s vom USB ab und ~4 s später neu an (zyklisch alle ~12 s) | [T] lsusb/Kernel-Log | bestätigt |
+| Nach so einer Neuanmeldung findet der Dongle das Handy wieder (Plugged ~3 s nach Open) | [T] recov3, App | bestätigt (3×) → App macht bei Profilwechsel einen „Dongle-Reset“ (15 s Pause) |
 | `/etc/box_name` statt `/tmp/box_name` | [N] | vermutet; Wirkung ungetestet |
 | `android_work_mode` = 1 nötig für Android Auto | [N][G] | vermutet; Gegentest offen |
 | BoxSettings `syncTime` in Sekunden | [N] | vermutet |
@@ -135,7 +140,8 @@ Reihenfolge (übernommen nach [N], vom Dongle akzeptiert [T]):
 | Medien: audioType 1, 48 kHz Stereo, Pakete 15360 Byte (80 ms) | [T] cap3 | bestätigt |
 | Navigation: audioType 2 mit naviStart/naviStop | [N] | vermutet (im Test keine Ansage ausgelöst) |
 | Befehle (1-Byte-Nutzlast) 1 outputStart … 13 (siehe `AudioCmd`) | [N] | mediaStart/outputStart bestätigt [T] |
-| Mikrofon zum Dongle: Audio-Nachricht decodeType 5, volume 0, audioType 3, 16 kHz Mono PCM | [N] | vermutet, ungetestet |
+| Mikrofon zum Dongle: Audio-Nachricht decodeType 5, volume 0, audioType 3, 16 kHz Mono PCM | [N][T] | Senden bestätigt (265 KB in 8,5 s, keine Fehler); ob der Assistent Sprache versteht: ungetestet |
+| Assistent: siriStart, outputStart, inputConfig (audioType 1, decode 5) → Befehl 1; Ende → Befehl 2 | [T] | bestätigt |
 
 ## Medien-Infos
 
@@ -147,3 +153,18 @@ Reihenfolge (übernommen nach [N], vom Dongle akzeptiert [T]):
 ## Nebenwirkung
 
 Beim Verbinden startet Android Auto auf dem Handy die Musik-App (Spotify) automatisch. Das PC-Tool sendet deshalb mit `--pause-media` nach mediaStart den Befehl 202 (Pause). [T] bestätigt.
+
+## App-Messwerte (K30-Tablet, Unisoc, Android 15, über PC-Brücke)
+
+| Wert | Ergebnis | Quelle |
+|---|---|---|
+| Decoder | c2.unisoc.avc.decoder, Low-Latency-Modus angenommen | [T] |
+| Bildrate | 28,5–30 fps bei 1280×720 | [T] Diagnose |
+| Decode-Latenz (Eingang → Ausgabe) | Ø 9,6–13 ms, max. 15–31 ms | [T] Diagnose |
+| Erstes Bild nach erstem Videopaket | 25–150 ms | [T] Zeitmarken |
+| App-Start → Bild, Handy schon verbunden | ~1,8 s | [T] Zeitmarken |
+| Profilwechsel (andere Auflösung) → Bild | ~27 s (davon 15 s Dongle-Reset) | [T] |
+| Audio | 1 Aussetzer in ~6 MB Musik, Puffer 130 ms | [T] Diagnose |
+| Ende-zu-Ende-Latenz (Handy → Radio-Bild) | **nicht gemessen** | – |
+
+Gilt für das Tablet über die PC-Brücke (USB → PC → adb → Tablet), nicht für das ESSGOO-Radio mit direkt angestecktem Dongle.

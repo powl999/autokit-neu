@@ -117,12 +117,13 @@ class MockDongle(
             MsgType.OPEN -> {
                 val o = DongleMessage.parse(type, payload) as? DongleMessage.Opened
                 opened = o
-                log("mock: Open ${o?.width}x${o?.height}")
+                log("Open ${o?.width}x${o?.height}")
                 startSession()
             }
             MsgType.COMMAND -> {
                 val c = (DongleMessage.parse(type, payload) as DongleMessage.Command).code
                 if (c == Cmd.FRAME) keyFrameRequested++
+                log("got command ${Cmd.name(c)} ($c)")
             }
         }
     }
@@ -236,7 +237,7 @@ class MockDongle(
             }
         } catch (_: InterruptedException) {
         } catch (e: Exception) {
-            log("mock: session ended: $e")
+            log("session ended: $e")
         }
         running = false
     }

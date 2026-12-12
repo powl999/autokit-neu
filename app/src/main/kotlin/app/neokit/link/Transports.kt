@@ -43,6 +43,8 @@ class UsbTransport(private val ctx: Context) : Transport {
     private var conn: UsbDeviceConnection? = null
     private var intf: UsbInterface? = null
 
+    fun hasPermission(dev: UsbDevice): Boolean = usb.hasPermission(dev)
+
     fun find(): UsbDevice? = usb.deviceList.values.firstOrNull {
         it.vendorId == Wire.USB_VENDOR && it.productId in Wire.USB_PRODUCTS
     }
