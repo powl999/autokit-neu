@@ -126,3 +126,9 @@ Folge für die App: Profilvorschlag = genau die Bildschirmfläche; die App schne
 
 - `Phase 0-3` – Grundgerüst bis Video. Die Phasen 0–3 wurden zusammen entwickelt und erst danach committet (Git-Repo war bis dahin nicht angelegt) – Abweichung von „ein Commit pro Phase“.
 - Danach je ein Commit pro Fehlerbehebung/Befund aus den Echttests (siehe `git log`).
+
+## Fahrsperre (Listen in Spotify während der Fahrt) – Stand 12.12.
+
+- Am Prüfstand nicht nachstellbar (keine Sperre im Stand; Fahren lässt sich per Shell nicht simulieren).
+- Dongle meldet AA die Sensoren Fahrzustand, Tag/Nacht, Ort (protokoll.md). Kein Schalter eingebaut, solange die Ursache nicht gemessen ist.
+- Werkzeug für die Messung im Auto: `tools/phone_aa_log.sh start` (zu Hause, Handy per WLAN-adb) → fahren, Sperre auslösen → `tools/phone_aa_log.sh pull` (holt das Log, löscht es am Handy, filtert Fahrzustand-Zeilen nach `driving.txt`). start/pull am Handy getestet; der PID-basierte Stopp ist ungetestet (Handy danach nicht mehr erreichbar).

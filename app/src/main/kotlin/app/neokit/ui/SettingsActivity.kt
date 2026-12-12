@@ -26,6 +26,26 @@ class SettingsActivity : BaseActivity() {
         render()
     }
 
+    private fun pickWallpaper() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        runCatching { startActivityForResult(i, REQ_WALLPAPER) }
+            .onFailure { Toast.makeText(this, R.string.export_no_picker, Toast.LENGTH_LONG).show() }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_WALLPAPER && resultCode == RESULT_OK) data?.data?.let { u ->
+            runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            app.settings.wallpaperUri = u.toString()
+            Wallpaper.forget()
+            rerender()
+        }
+    }
+
+    companion object { private const val REQ_WALLPAPER = 4712 }
+
     private fun restart(reason: String) = LinkService.instance?.restartSession(reason)
     private fun audioChanged() = LinkService.instance?.applyAudioSettings()
     private fun pct(v: Int) = "$v %"
@@ -41,6 +61,10 @@ class SettingsActivity : BaseActivity() {
             st.transport) { st.transport = it; restart("transport $it") }
         ui.switch(c, getString(R.string.set_wifi5g), st.wifi5g, getString(R.string.hint_restart)) { st.wifi5g = it; restart("wifi band") }
         ui.switch(c, getString(R.string.set_rhd), st.rightHandDrive) { st.rightHandDrive = it; restart("hand drive") }
+        ui.choice(c, getString(R.string.set_phone_kind), listOf("auto" to getString(R.string.pk_auto), "carplay" to getString(R.string.pk_carplay)), st.phoneKind) {
+            st.phoneKind = it; restart("phone kind $it")
+        }
+        ui.text(getString(R.string.hint_phone_kind), 14f, dim = true).also { c.addView(it) }
         val phones = listOf("" to getString(R.string.phone_auto)) + DongleState.pairedPhones.map { it.mac to "${it.name} (${it.type})" }
         ui.choice(c, getString(R.string.set_preferred_phone), phones, st.preferredPhone) { st.preferredPhone = it }
         ui.text(getString(R.string.hint_preferred_phone), 14f, dim = true).also { c.addView(it) }
@@ -113,6 +137,21 @@ class SettingsActivity : BaseActivity() {
         }
         ui.switch(c, getString(R.string.set_immersive), st.immersive) { st.immersive = it }
         ui.switch(c, getString(R.string.set_keep_screen_on), st.keepScreenOn) { st.keepScreenOn = it }
+
+        // Design of the home pages
+        c = ui.card(col, getString(R.string.sec_design))
+        val accentNames = resources.getStringArray(R.array.accent_names)
+        ui.choice(c, getString(R.string.set_accent), listOf("auto" to getString(R.string.accent_auto)) +
+            Glass.accents.mapIndexed { i, (k, _) -> k to accentNames.getOrElse(i) { k } }, st.accent) {
+            st.accent = it
+            Glass.accentOverride = Glass.accents.firstOrNull { a -> a.first == it }?.second
+            rerender()
+        }
+        ui.switch(c, getString(R.string.set_move_blobs), st.moveBlobs) { st.moveBlobs = it; rerender() }
+        ui.switch(c, getString(R.string.set_glass_icons), st.glassIcons) { st.glassIcons = it; rerender() }
+        ui.buttonRow(c, getString(R.string.btn_wallpaper_pick) to { pickWallpaper() },
+            getString(R.string.btn_wallpaper_clear) to { st.wallpaperUri = ""; Wallpaper.forget(); rerender() })
+        ui.text(getString(R.string.hint_wallpaper), 14f, dim = true).also { c.addView(it) }
 
         // Start
         c = ui.card(col, getString(R.string.sec_start))

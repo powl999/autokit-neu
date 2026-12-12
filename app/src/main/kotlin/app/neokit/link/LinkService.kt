@@ -101,6 +101,7 @@ class LinkService : Service(), NativeLink.Listener {
     private val stallPolicy = StallPolicy()
     private var connectTimer: Runnable? = null
     private var stallTimer: Runnable? = null
+    private var pairTimer: Runnable? = null
     private var permissionPending = false
     private val sinks = arrayOfNulls<AudioTrackSink>(5)
     private var mic: MicCapture? = null
@@ -289,6 +290,7 @@ class LinkService : Service(), NativeLink.Listener {
 
     private fun closeTransport() {
         cancelConnectTimer()
+        cancelPairTimer()
         cancelStallTimer()
         stopMic()
         NativeLink.nativeStop()
@@ -305,7 +307,29 @@ class LinkService : Service(), NativeLink.Listener {
             micSource = if (s.micSource == "box") SessionConfig.MicSource.BOX else SessionConfig.MicSource.CAR,
             boxName = s.boxName,
         )
-        return s.currentProfile()?.toSession(base) ?: base
+        return (s.currentProfile()?.toSession(base) ?: base).let { cfg ->
+            // node-CarPlay (CarPlay) does not send android_work_mode; with Android Auto it is sent as 1
+            if (s.phoneKind == "carplay") cfg.copy(androidWorkMode = null) else cfg
+        }
+    }
+
+    /** iPhone mode: if no phone answers, let the dongle offer itself for Bluetooth pairing (node-CarPlay does so after 15 s). */
+    private fun schedulePairing() {
+        cancelPairTimer()
+        val r = Runnable {
+            pairTimer = null
+            if (sm.state == State.WaitingForPhone) {
+                AppLog.i("link", "no phone after 15 s: wifiPair (1012) - select AutoKit on the iPhone under Bluetooth")
+                NativeLink.send(Outgoing.command(Cmd.WIFI_PAIR))
+            }
+        }
+        pairTimer = r
+        h.postDelayed(r, 15_000)
+    }
+
+    private fun cancelPairTimer() {
+        pairTimer?.let { h.removeCallbacks(it) }
+        pairTimer = null
     }
 
     private fun sendInit() {
@@ -319,6 +343,7 @@ class LinkService : Service(), NativeLink.Listener {
         AppLog.i("link", "init sent: ${cfg.width}x${cfg.height}@${cfg.fps} dpi=${cfg.dpi} mic=${cfg.micSource} band=${if (cfg.wifi5g) "5GHz" else "2.4GHz"}")
         connectPolicy.onInit()
         scheduleConnect(connectPolicy.next())
+        if (app.settings.phoneKind == "carplay") schedulePairing()
     }
 
     /** wifiConnect (1002) starts the dongle's phone search; repeat until a phone is plugged. */
@@ -442,6 +467,8 @@ class LinkService : Service(), NativeLink.Listener {
         when (m) {
             is DongleMessage.Plugged -> {
                 Marks.mark(Marks.M.PHONE_PLUGGED)
+                cancelPairTimer()
+                DongleState.phoneType = m.phoneType
                 connectPolicy.reset()
                 stallPolicy.onPlugged(SystemClock.elapsedRealtime())
                 armStallWatch()

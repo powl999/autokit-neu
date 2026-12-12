@@ -33,7 +33,20 @@ object Glass {
         danger = 0xFFC0392B.toInt(), ok = 0xFF3C7A2A.toInt(),
     )
 
-    fun palette(): Palette = if (Night.isNight) dark else light
+    /** Accent colours to choose from (settings); the default blue is the palette's own. */
+    val accents = listOf(
+        "violet" to 0xFFA78BFA.toInt(), "teal" to 0xFF2DD4BF.toInt(), "green" to 0xFF4ADE80.toInt(),
+        "orange" to 0xFFFB923C.toInt(), "pink" to 0xFFF472B6.toInt(), "red" to 0xFFF87171.toInt(),
+    )
+
+    /** Chosen accent colour or null for the default; set at start and when the setting changes. */
+    @Volatile var accentOverride: Int? = null
+
+    fun palette(): Palette {
+        val p = if (Night.isNight) dark else light
+        val a = accentOverride ?: return p
+        return p.copy(accent = a, accentText = 0xFF0B1020.toInt())   // the accents are bright: dark text reads best
+    }
 
     /** Effect level from settings; "auto" picks by device strength (weak radios: no blur, flat panels). */
     fun level(ctx: Context): Level {

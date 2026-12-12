@@ -47,6 +47,15 @@ class Settings(ctx: Context) {
     var favouriteApps by str("")
     var autostart by bool(true)
     var syncNightToPhone by bool(true)
+    // Design
+    /** Chosen accent colour for buttons and the dock (Glass.accents); empty/"auto" = blue. */
+    var accent by str("auto")
+    /** Own background picture (content URI); empty = colour gradient with blobs. */
+    var wallpaperUri by str("")
+    /** The colour blobs of the home pages move (still on weak devices). */
+    var moveBlobs by bool(true)
+    /** App icons on frosted glass tiles (one look for all icons). */
+    var glassIcons by bool(true)
 
     // Link
     var transport by str("usb")               // usb | bridge | mock
@@ -56,6 +65,8 @@ class Settings(ctx: Context) {
     var rightHandDrive by bool(false)
     var preferredPhone by str("")             // BT MAC, empty = dongle decides
     var silenceTimeoutS by int(0)             // 0 = off (dongle silence is normal when idle, see docs)
+    /** auto = Android Auto as before; carplay = iPhone: no android_work_mode, pairing started after 15 s. */
+    var phoneKind by str("auto")               // auto | carplay
 
     // Video
     var decoderName by str("")                // empty = system default

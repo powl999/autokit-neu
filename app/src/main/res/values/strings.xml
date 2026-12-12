@@ -280,4 +280,28 @@
     <string name="compass_sw">SW</string>
     <string name="compass_w">W</string>
     <string name="compass_nw">NW</string>
+
+    <!-- CarPlay, design -->
+    <string name="set_phone_kind">Telefon-Art</string>
+    <string name="pk_auto">Automatisch (Android Auto)</string>
+    <string name="pk_carplay">CarPlay (iPhone)</string>
+    <string name="hint_phone_kind">CarPlay ist noch nicht mit einem iPhone geprüft. In dieser Einstellung startet NeoKit die Bluetooth-Kopplung, wenn sich nach 15 s kein iPhone meldet: am iPhone unter Einstellungen › Bluetooth „AutoKit-…“ wählen.</string>
+    <string name="btn_siri">Siri</string>
+    <string name="detail_link">Verbindung: %1$s</string>
+    <string name="sec_design">Design</string>
+    <string name="set_accent">Akzentfarbe</string>
+    <string name="accent_auto">Standard (Blau)</string>
+    <string name="set_move_blobs">Farbkleckse bewegen</string>
+    <string name="set_glass_icons">App-Symbole auf Glas</string>
+    <string name="btn_wallpaper_pick">Eigenes Bild wählen</string>
+    <string name="btn_wallpaper_clear">Standard-Hintergrund</string>
+    <string name="hint_wallpaper">Das Bild erscheint hinter den Startseiten. Wirkt beim nächsten Öffnen der Startseiten.</string>
+    <string-array name="accent_names">
+        <item>Violett</item>
+        <item>Türkis</item>
+        <item>Grün</item>
+        <item>Orange</item>
+        <item>Pink</item>
+        <item>Rot</item>
+    </string-array>
 </resources>

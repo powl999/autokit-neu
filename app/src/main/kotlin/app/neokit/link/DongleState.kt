@@ -26,6 +26,8 @@ object DongleState {
     @Volatile var phoneName = ""
     @Volatile var phoneMac = ""
     @Volatile var linkType = ""
+    /** PhoneType of the last Plugged message (3 = CarPlay, 5 = Android Auto). */
+    @Volatile var phoneType = 0
     @Volatile var phase = -1
     /** Wi-Fi channel the dongle reports in its BoxSettings (36 = 5 GHz, 1–14 = 2.4 GHz); 0 = not reported. */
     @Volatile var wifiChannel = 0
@@ -63,7 +65,7 @@ object DongleState {
     }
 
     fun clearSession() {
-        phoneModel = ""; phoneName = ""; phoneMac = ""; linkType = ""; phase = -1
+        phoneModel = ""; phoneName = ""; phoneMac = ""; linkType = ""; phase = -1; phoneType = 0
         videoW = 0; videoH = 0; activeRoles = BooleanArray(5); micActive = false
         mediaTitle = ""; mediaArtist = ""; mediaApp = ""
         changed()

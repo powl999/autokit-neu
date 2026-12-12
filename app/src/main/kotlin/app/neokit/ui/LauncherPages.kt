@@ -165,7 +165,7 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
 
     /** Full page: backdrop, top bar (clock, speed, day/night), scrollable content. */
     private fun shell(colors: IntArray, build: (LinearLayout) -> Unit): Backdrop {
-        val frame = Backdrop(act, ui.level, colors)
+        val frame = Backdrop(act, ui.level, colors, settings.moveBlobs, Wallpaper.get(act))
         backdrops += frame
         val outer = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         frame.addView(outer, FrameLayout.LayoutParams(-1, -1))
@@ -392,7 +392,9 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
                 setOnClickListener { if (!AppCatalog.open(act, a)) Toast.makeText(act, R.string.app_start_failed, Toast.LENGTH_LONG).show() }
                 setOnLongClickListener { toggleFavourite(a); true }
             }
-            cell.addView(ImageView(act).apply { setImageDrawable(AppCatalog.icon(act, a)) }, LinearLayout.LayoutParams(ui.dp(54), ui.dp(54)))
+            val dr = AppCatalog.icon(act, a)
+            val iv: View = if (settings.glassIcons) GlassIconView(act, dr, 58) else ImageView(act).apply { setImageDrawable(dr) }
+            cell.addView(iv, LinearLayout.LayoutParams(ui.dp(58), ui.dp(58)))
             cell.addView(ui.text(a.label, 14f).apply { gravity = Gravity.CENTER; maxLines = 2 }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(2) })
             row!!.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { if (n > 0) leftMargin = ui.dp(8) })
             if (++n == perRow) newRow()

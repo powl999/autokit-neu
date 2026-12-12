@@ -24,7 +24,9 @@ import app.neokit.core.GpsMeter
 import app.neokit.core.Marks
 import app.neokit.link.DongleState
 import app.neokit.link.LinkService
+import app.neokit.protocol.Cmd
 import app.neokit.protocol.DisplayAdvisor
+import app.neokit.protocol.PhoneType
 import app.neokit.protocol.LinkStateMachine.State
 import app.neokit.protocol.Outgoing
 import app.neokit.protocol.VideoFit
@@ -128,7 +130,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         for (i in pageViews.indices) { pageViews[i]?.let { root.removeView(it) }; pageViews[i] = null }
         pages.clear()
         rebuildDock()
-        if (page != 0) pageView(page).visibility = View.VISIBLE
+        if (page != 0) { pageView(page).visibility = View.VISIBLE; dockSlot.bringToFront() }
     }
 
     private fun rebuildDock() {
@@ -185,6 +187,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         unobserve = DongleState.observe { updateState() }
         main.post(ticker)
         if (GpsMeter.hasPermission(this)) GpsMeter.start(this)
+        if (::dockSlot.isInitialized) rebuildLauncher()   // design settings may have changed
     }
 
     override fun onStop() {
@@ -265,6 +268,8 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         ui.buttonRow(col, getString(R.string.btn_diagnose) to { open(DiagnoseActivity::class.java) },
             getString(R.string.btn_info) to { open(InfoActivity::class.java) })
         fun go(i: Int) { menuOpen = false; showPage(i) }
+        if (DongleState.phoneType == PhoneType.CARPLAY)
+            ui.buttonRow(col, getString(R.string.btn_siri) to { LinkService.instance?.sendCommand(Cmd.SIRI); menuOpen = false; updateState() })
         ui.buttonRow(col, getString(R.string.page_sound) to { go(1) }, getString(R.string.btn_apps) to { go(2) }, getString(R.string.page_dash) to { go(3) })
         val back = ui.pill(getString(R.string.btn_back_to_picture), accent = true) { menuOpen = false; updateState() }
         back.tag = "back"
@@ -293,6 +298,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         overlay.background?.alpha = if (streaming) 140 else 255
         stateText?.text = LinkService.stateText(this, st)
         val d = StringBuilder()
+        if (DongleState.linkType.isNotEmpty()) d.append(getString(R.string.detail_link, DongleState.linkType)).append('\n')
         if (DongleState.phoneName.isNotEmpty()) d.append(getString(R.string.detail_phone, DongleState.phoneName, DongleState.phoneModel)).append('\n')
         if (DongleState.firmware.isNotEmpty()) d.append(getString(R.string.detail_dongle, DongleState.btName, DongleState.firmware)).append('\n')
         if (DongleState.transport != "usb") d.append(getString(R.string.detail_transport, DongleState.transport)).append('\n')

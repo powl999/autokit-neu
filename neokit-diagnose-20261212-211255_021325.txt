@@ -1,0 +1,263 @@
+== NeoKit 0.6.0 ==
+Android               : 13 (API 28)
+Hersteller/Modell     : alps / tb8163p3_bsp (tb8163p3_bsp)
+Produkt/Board         : full_tb8163p3_bsp / tb8163p3_bsp
+Build                 : full_tb8163p3_bsp-user 13 PPR1.180610.011 eng.publis.20260715.193720 release-keys
+Fingerprint           : alps/full_tb8163p3_bsp/tb8163p3_bsp:13/PPR1.180610.011/eng.publis.20260715.193720:user/release-keys
+SoC                   : mt8163 / MT8163
+ABI                   : armeabi-v7a, armeabi
+CPU-Kerne             : 4 @ 1500 MHz
+RAM                   : 4090 MB
+Kernel                : 4.9.117+
+Native-Bibliothek     : geladen
+Display (real)        : 1280 x 720 px
+Dichte                : 160 dpi (xdpi 160, ydpi 160, scale 1.0)
+Diagonale (laut xdpi) : 9.2"
+Bildrate              : 51.6 Hz
+Systemleisten         : L0 O60 R0 U0 px
+Breite in dp          : 1280 x 720 dp
+
+-- H.264-Decoder --
+  OMX.MTK.VIDEO.DECODER.AVC  hw=?  max 1920x1920  720p-fps<=68  lowLatency=?
+  OMX.google.h264.decoder  hw=?  max 1280x720  720p-fps<=30  lowLatency=?
+
+-- Audio --
+Ausgabe-Rate          : 48000
+Frames/Puffer         : 2048
+Low-Latency-Audio     : false
+Pro-Audio             : false
+AAudio                : ja (mit Usage)
+Mikrofon              : true
+Mikro-Effekte         : —
+
+-- Sensoren/USB --
+Lichtsensor           : nein
+USB-Host              : true
+  1314:1520 Magic Communication Tec. Auto Box (Klasse 0, 1 Interfaces)
+
+== Dongle ==
+Firmware: 2025.10.15.1127CAY
+Produkt: A15W HW: YMA0-WN16-0003
+USB: 1314:1520 Magic Communication Tec. Auto Box serial=0123456789FEDCBA usb=4.09
+Zustand: PhoneConnected(AndroidAuto)
+Handy: Nothing Phone (3a) Pro  AndroidAuto
+Decoder:  lowLatency=false Video 0x0
+BoxSettings: {"MDLinkType":"AndroidAuto","MDModel":"","MDOSVersion":"","MDLinkVersion":"","btMacAddr":"3C:B0:ED:59:90:85","btName":"Nothing Phone (3a) Pro","cpuTemp":35}
+
+== Zeitmarken (ms seit Prozessstart / Abstand) ==
+PROCESS_START      0 / +0
+APP_CREATE         395 / +395
+ACTIVITY_VISIBLE   1000 / +605
+SERVICE_START      1111 / +111
+DONGLE_FOUND       241746 / +240635
+PERMISSION         241751 / +5
+USB_OPEN           241753 / +2
+INIT_SENT          241867 / +114
+FIRST_MESSAGE      241870 / +3
+PHONE_PLUGGED      344601 / +102731
+FIRST_VIDEO        -
+FIRST_FRAME        -
+
+== Zähler ==
+1890 28 1744 88 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 31922 0 0
+
+== Log ==
+12-12 21:06:33.116 I mark: APP_CREATE +395 ms
+12-12 21:06:33.216 I log: ---- start Sat Dec 12 21:06:33 GMT+08:00 2026 ----
+12-12 21:06:33.223 I night: night=true via time
+12-12 21:06:33.558 I ui: first start: profile VehicleProfile(id=auto-1280x720, name=Erkannt 1280x720 @160 dpi, width=1280, height=720, fps=30, dpi=160, marginLeft=0, marginTop=0, marginRight=0, marginBottom=0, aaWidth=null, aaHeight=null, note=auto) from DisplayFacts(widthPx=1280, heightPx=720, densityDpi=160, refreshHz=51.580006, insetLeft=0, insetTop=0, insetRight=0, insetBottom=0, decoderMaxW=1920, decoderMaxH=1920, weakDevice=false); notes=[Note(code=frame_size, args=[1280, 720, 1280, 720])]
+12-12 21:06:33.712 I mark: ACTIVITY_VISIBLE +1000 ms
+12-12 21:06:33.822 I mark: SERVICE_START +1111 ms
+12-12 21:06:33.874 I link: service created, transport=usb, native=true
+12-12 21:06:33.877 I link: start command: activity
+12-12 21:06:34.042 I link: state -> NoDongle
+12-12 21:08:10.189 I link: usb attached
+12-12 21:08:10.200 I link: state -> Opening
+12-12 21:08:10.218 I mark: DONGLE_FOUND +97515 ms
+12-12 21:08:10.222 I link: state -> NeedPermission
+12-12 21:08:11.770 I link: requesting USB permission
+12-12 21:08:13.744 I link: usb permission granted=true
+12-12 21:08:13.746 I link: state -> Opening
+12-12 21:08:13.755 I mark: DONGLE_FOUND +101040 ms
+12-12 21:08:13.763 I mark: PERMISSION +101049 ms
+12-12 21:08:13.766 I mark: USB_OPEN +101051 ms
+12-12 21:08:13.767 I link: open: 1314:1520 Magic Communication Tec. Auto Box serial=0123456789FEDCBA usb=4.09
+12-12 21:08:13.770 I link: state -> Starting
+12-12 21:08:13.907 I mark: INIT_SENT +101193 ms
+12-12 21:08:13.909 I link: init sent: 1280x720@30 dpi=160 mic=CAR 5g=true
+12-12 21:08:13.910 I mark: FIRST_MESSAGE +101196 ms
+12-12 21:08:13.912 I link: state -> WaitingForPhone
+12-12 21:08:13.931 I dongle: BtPairedList "3C:B0:ED:59:90:85Nothing Phone (3a) Pro|AC:3E:B1:A9:4A:B4Pixel 7 Pro|"
+12-12 21:08:13.936 I dongle: Command autoConnectEnable (1001)
+12-12 21:08:13.939 I dongle: type0x26 len=0 
+12-12 21:08:13.940 I dongle: Open len=0 
+12-12 21:08:13.982 I dongle: Command wifiEnable (1000)
+12-12 21:08:14.911 I link: wifiConnect
+12-12 21:08:14.916 I dongle: BtDeviceName "AutoKit-7548"
+12-12 21:08:14.917 I dongle: WifiDeviceName "AutoKit-7548"
+12-12 21:08:14.919 I dongle: type0x26 len=0 
+12-12 21:08:14.921 I dongle: BtPairedList "3C:B0:ED:59:90:85Nothing Phone (3a) Pro|AC:3E:B1:A9:4A:B4Pixel 7 Pro|"
+12-12 21:08:14.922 I dongle: Command autoConnectEnable (1001)
+12-12 21:08:14.924 I dongle: Command micCar (7)
+12-12 21:08:14.926 I dongle: SoftwareVersion "2025.10.15.1127CAY"
+12-12 21:08:14.928 I dongle: BoxSettings "{"uuid":"6920c22e303731d75dd7b14bf632f370","MFD":"20251015","boxType":"YA","OemName":"Car","productType":"A15W","HiCar":1,"supportLinkType":"HiCar,CarPlay,AndroidAuto","supportFeatures":"","hwVersion""
+12-12 21:08:14.934 I dongle: Opened(width=1280, height=720, fps=30, format=5, packetMax=49152, boxVersion=2, phoneMode=2)
+12-12 21:08:14.950 I dongle: Command scanningDevice (1003)
+12-12 21:08:15.670 I ui: started by USB attach (permission granted by the system)
+12-12 21:08:15.720 I link: start command: attach
+12-12 21:08:18.388 I dongle: Command deviceFound (1004)
+12-12 21:08:22.912 I link: wifiConnect
+12-12 21:08:30.919 I link: wifiConnect
+12-12 21:08:45.882 I link: wifiConnect
+12-12 21:08:53.764 I dongle: type0x23 len=17 33433a42303a45443a35393a39303a3835
+12-12 21:08:54.036 I dongle: BoxSettings "{"MDLinkType":"AndroidAuto","MDModel":"","MDOSVersion":"","MDLinkVersion":"","btMacAddr":"3C:B0:ED:59:90:85","btName":"Nothing Phone (3a) Pro","cpuTemp":32}"
+12-12 21:08:54.045 I dongle: type0x24 len=17 33433a42303a45443a35393a39303a3835
+12-12 21:08:54.046 I dongle: Command btConnected (1007)
+12-12 21:08:54.048 I dongle: BtPairedList "3C:B0:ED:59:90:85Nothing Phone (3a) Pro|AC:3E:B1:A9:4A:B4Pixel 7 Pro|"
+12-12 21:08:54.049 I dongle: Command autoConnectEnable (1001)
+12-12 21:08:54.050 I dongle: BoxSettings "{"MDLinkType":"AndroidAuto","MDModel":"","MDOSVersion":"","MDLinkVersion":"","btMacAddr":"3C:B0:ED:59:90:85","btName":"Nothing Phone (3a) Pro","cpuTemp":33}"
+12-12 21:08:54.052 I dongle: Plugged AndroidAuto wifi=1
+12-12 21:08:54.053 I mark: PHONE_PLUGGED +141339 ms
+12-12 21:08:54.055 I link: state -> PhoneConnected(AndroidAuto)
+12-12 21:08:59.755 I dongle: Command wifiConnected (1009)
+12-12 21:09:28.489 I profiles: detect: DisplayFacts(widthPx=1280, heightPx=720, densityDpi=160, refreshHz=51.580006, insetLeft=0, insetTop=0, insetRight=0, insetBottom=0, decoderMaxW=1920, decoderMaxH=1920, weakDevice=false) -> VehicleProfile(id=auto-1280x720, name=Erkannt 1280x720 @160 dpi, width=1280, height=720, fps=30, dpi=160, marginLeft=0, marginTop=0, marginRight=0, marginBottom=0, aaWidth=null, aaHeight=null, note=auto) notes=[Note(code=frame_size, args=[1280, 720, 1280, 720])]
+12-12 21:09:34.374 I link: restart session: profile
+12-12 21:09:34.398 I link: state -> Stopped
+12-12 21:09:34.717 I link: state -> NoDongle
+12-12 21:09:34.727 I link: state -> Opening
+12-12 21:09:34.736 I mark: DONGLE_FOUND +182041 ms
+12-12 21:09:34.741 I mark: PERMISSION +182047 ms
+12-12 21:09:34.744 I mark: USB_OPEN +182049 ms
+12-12 21:09:34.745 I link: open: 1314:1520 Magic Communication Tec. Auto Box serial=0123456789FEDCBA usb=4.09
+12-12 21:09:34.746 I link: state -> Starting
+12-12 21:09:34.855 I mark: INIT_SENT +182160 ms
+12-12 21:09:34.856 I link: init sent: 1280x720@30 dpi=160 mic=CAR 5g=true
+12-12 21:09:34.857 I mark: FIRST_MESSAGE +182163 ms
+12-12 21:09:34.860 I link: state -> WaitingForPhone
+12-12 21:09:34.872 I dongle: Command wifiEnable (1000)
+12-12 21:09:34.873 I dongle: BtDeviceName "AutoKit-7548"
+12-12 21:09:34.875 I dongle: WifiDeviceName "AutoKit-7548"
+12-12 21:09:34.876 I dongle: type0x26 len=0 
+12-12 21:09:34.888 I dongle: BtPairedList "3C:B0:ED:59:90:85Nothing Phone (3a) Pro|AC:3E:B1:A9:4A:B4Pixel 7 Pro|"
+12-12 21:09:34.889 I dongle: Command autoConnectEnable (1001)
+12-12 21:09:34.891 I dongle: Command micCar (7)
+12-12 21:09:34.892 I dongle: SoftwareVersion "2025.10.15.1127CAY"
+12-12 21:09:35.875 I link: wifiConnect
+12-12 21:09:35.879 I dongle: BoxSettings "{"uuid":"6920c22e303731d75dd7b14bf632f370","MFD":"20251015","boxType":"YA","OemName":"Car","productType":"A15W","HiCar":1,"supportLinkType":"HiCar,CarPlay,AndroidAuto","supportFeatures":"","hwVersion""
+12-12 21:09:35.886 I dongle: Opened(width=1280, height=720, fps=30, format=5, packetMax=49152, boxVersion=2, phoneMode=2)
+12-12 21:09:38.585 I link: restart session: profile
+12-12 21:09:38.591 I link: state -> Stopped
+12-12 21:09:38.924 I link: state -> NoDongle
+12-12 21:09:38.937 I link: state -> Opening
+12-12 21:09:38.949 I mark: DONGLE_FOUND +186234 ms
+12-12 21:09:38.955 I mark: PERMISSION +186240 ms
+12-12 21:09:38.959 I mark: USB_OPEN +186244 ms
+12-12 21:09:38.960 I link: open: 1314:1520 Magic Communication Tec. Auto Box serial=0123456789FEDCBA usb=4.09
+12-12 21:09:38.963 I link: state -> Starting
+12-12 21:09:39.054 I mark: INIT_SENT +186339 ms
+12-12 21:09:39.056 I link: init sent: 1280x720@30 dpi=160 mic=CAR 5g=true
+12-12 21:09:39.057 I mark: FIRST_MESSAGE +186342 ms
+12-12 21:09:39.059 I link: state -> WaitingForPhone
+12-12 21:09:39.027 I dongle: Command wifiEnable (1000)
+12-12 21:09:39.033 I dongle: BtDeviceName "AutoKit-7548"
+12-12 21:09:39.035 I dongle: WifiDeviceName "AutoKit-7548"
+12-12 21:09:39.041 I dongle: type0x26 len=0 
+12-12 21:09:39.042 I dongle: BtPairedList "3C:B0:ED:59:90:85Nothing Phone (3a) Pro|AC:3E:B1:A9:4A:B4Pixel 7 Pro|"
+12-12 21:09:39.044 I dongle: Command autoConnectEnable (1001)
+12-12 21:09:39.046 I dongle: Command micCar (7)
+12-12 21:09:39.048 I dongle: SoftwareVersion "2025.10.15.1127CAY"
+12-12 21:09:39.050 I dongle: BoxSettings "{"uuid":"6920c22e303731d75dd7b14bf632f370","MFD":"20251015","boxType":"YA","OemName":"Car","productType":"A15W","HiCar":1,"supportLinkType":"HiCar,CarPlay,AndroidAuto","supportFeatures":"","hwVersion""
+12-12 21:09:39.054 I dongle: Opened(width=1280, height=720, fps=30, format=5, packetMax=49152, boxVersion=2, phoneMode=2)
+12-12 21:09:40.054 I link: wifiConnect
+12-12 21:09:48.056 I link: wifiConnect
+12-12 21:09:55.473 I dongle: type0x25 len=0 
+12-12 21:09:55.474 I dongle: Command btDisconnected (1008)
+12-12 21:09:56.035 I link: wifiConnect
+12-12 21:09:56.940 I dongle: Command wifiDisconnected (1010)
+12-12 21:09:57.119 I dongle: Phase(value=13)
+12-12 21:09:57.121 I dongle: Unplugged
+12-12 21:09:57.122 I dongle: type0x26 len=0 
+12-12 21:09:57.124 I dongle: type0x26 len=0 
+12-12 21:10:10.356 I dongle: type0x23 len=17 33433a42303a45443a35393a39303a3835
+12-12 21:10:10.611 I dongle: BoxSettings "{"MDLinkType":"AndroidAuto","MDModel":"","MDOSVersion":"","MDLinkVersion":"","btMacAddr":"3C:B0:ED:59:90:85","btName":"Nothing Phone (3a) Pro","cpuTemp":35}"
+12-12 21:10:10.620 I dongle: type0x24 len=17 33433a42303a45443a35393a39303a3835
+12-12 21:10:10.621 I dongle: Command btConnected (1007)
+12-12 21:10:10.623 I dongle: BtPairedList "3C:B0:ED:59:90:85Nothing Phone (3a) Pro|AC:3E:B1:A9:4A:B4Pixel 7 Pro|"
+12-12 21:10:10.624 I dongle: Command autoConnectEnable (1001)
+12-12 21:10:10.625 I dongle: BoxSettings "{"MDLinkType":"AndroidAuto","MDModel":"","MDOSVersion":"","MDLinkVersion":"","btMacAddr":"3C:B0:ED:59:90:85","btName":"Nothing Phone (3a) Pro","cpuTemp":36}"
+12-12 21:10:10.627 I dongle: Plugged AndroidAuto wifi=1
+12-12 21:10:10.627 I mark: PHONE_PLUGGED +217914 ms
+12-12 21:10:10.628 I link: state -> PhoneConnected(AndroidAuto)
+12-12 21:10:18.939 I dongle: Command wifiConnected (1009)
+12-12 21:10:33.236 I link: restart session: diagnose
+12-12 21:10:33.239 I link: state -> Stopped
+12-12 21:10:33.666 I link: state -> NoDongle
+12-12 21:10:33.685 I link: state -> Opening
+12-12 21:10:33.701 I mark: DONGLE_FOUND +240992 ms
+12-12 21:10:33.707 I mark: PERMISSION +240998 ms
+12-12 21:10:33.765 I mark: USB_OPEN +241055 ms
+12-12 21:10:33.766 I link: open: 1314:1520 Magic Communication Tec. Auto Box serial=0123456789FEDCBA usb=4.09
+12-12 21:10:33.767 I link: state -> Starting
+12-12 21:10:33.890 I mark: INIT_SENT +241180 ms
+12-12 21:10:33.891 I link: init sent: 1280x720@30 dpi=160 mic=CAR 5g=true
+12-12 21:10:33.892 I mark: FIRST_MESSAGE +241183 ms
+12-12 21:10:33.894 I link: state -> WaitingForPhone
+12-12 21:10:33.902 I dongle: Command wifiEnable (1000)
+12-12 21:10:33.934 I dongle: BtDeviceName "AutoKit-7548"
+12-12 21:10:33.935 I dongle: WifiDeviceName "AutoKit-7548"
+12-12 21:10:33.937 I dongle: type0x26 len=0 
+12-12 21:10:33.943 I dongle: BtPairedList "3C:B0:ED:59:90:85Nothing Phone (3a) Pro|AC:3E:B1:A9:4A:B4Pixel 7 Pro|"
+12-12 21:10:33.945 I dongle: Command autoConnectEnable (1001)
+12-12 21:10:33.947 I dongle: Command micCar (7)
+12-12 21:10:33.950 I dongle: SoftwareVersion "2025.10.15.1127CAY"
+12-12 21:10:33.952 I dongle: BoxSettings "{"uuid":"6920c22e303731d75dd7b14bf632f370","MFD":"20251015","boxType":"YA","OemName":"Car","productType":"A15W","HiCar":1,"supportLinkType":"HiCar,CarPlay,AndroidAuto","supportFeatures":"","hwVersion""
+12-12 21:10:33.955 I dongle: Opened(width=1280, height=720, fps=30, format=5, packetMax=49152, boxVersion=2, phoneMode=2)
+12-12 21:10:34.105 I link: restart session: diagnose
+12-12 21:10:34.109 I link: state -> Stopped
+12-12 21:10:34.443 I link: state -> NoDongle
+12-12 21:10:34.453 I link: state -> Opening
+12-12 21:10:34.460 I mark: DONGLE_FOUND +241746 ms
+12-12 21:10:34.466 I mark: PERMISSION +241751 ms
+12-12 21:10:34.468 I mark: USB_OPEN +241753 ms
+12-12 21:10:34.469 I link: open: 1314:1520 Magic Communication Tec. Auto Box serial=0123456789FEDCBA usb=4.09
+12-12 21:10:34.470 I link: state -> Starting
+12-12 21:10:34.582 I mark: INIT_SENT +241867 ms
+12-12 21:10:34.583 I link: init sent: 1280x720@30 dpi=160 mic=CAR 5g=true
+12-12 21:10:34.584 I mark: FIRST_MESSAGE +241870 ms
+12-12 21:10:34.585 I link: state -> WaitingForPhone
+12-12 21:10:34.596 I dongle: Command wifiEnable (1000)
+12-12 21:10:34.598 I dongle: BtDeviceName "AutoKit-7548"
+12-12 21:10:34.600 I dongle: WifiDeviceName "AutoKit-7548"
+12-12 21:10:34.601 I dongle: type0x26 len=0 
+12-12 21:10:34.603 I dongle: BtPairedList "3C:B0:ED:59:90:85Nothing Phone (3a) Pro|AC:3E:B1:A9:4A:B4Pixel 7 Pro|"
+12-12 21:10:34.604 I dongle: Command autoConnectEnable (1001)
+12-12 21:10:34.611 I dongle: Command micCar (7)
+12-12 21:10:34.614 I dongle: SoftwareVersion "2025.10.15.1127CAY"
+12-12 21:10:34.616 I dongle: BoxSettings "{"uuid":"6920c22e303731d75dd7b14bf632f370","MFD":"20251015","boxType":"YA","OemName":"Car","productType":"A15W","HiCar":1,"supportLinkType":"HiCar,CarPlay,AndroidAuto","supportFeatures":"","hwVersion""
+12-12 21:10:34.619 I dongle: Opened(width=1280, height=720, fps=30, format=5, packetMax=49152, boxVersion=2, phoneMode=2)
+12-12 21:10:35.582 I link: wifiConnect
+12-12 21:10:43.573 I link: wifiConnect
+12-12 21:10:51.535 I link: wifiConnect
+12-12 21:11:06.592 I link: wifiConnect
+12-12 21:11:21.583 I link: wifiConnect
+12-12 21:11:48.553 I dongle: Command wifiDisconnected (1010)
+12-12 21:11:48.554 I dongle: type0x25 len=0 
+12-12 21:11:48.555 I dongle: Command btDisconnected (1008)
+12-12 21:11:51.527 I link: wifiConnect
+12-12 21:11:52.766 I dongle: Phase(value=13)
+12-12 21:11:52.768 I dongle: Unplugged
+12-12 21:11:52.769 I dongle: type0x26 len=0 
+12-12 21:11:52.771 I dongle: type0x26 len=0 
+12-12 21:11:57.475 I dongle: Command wifiConnected (1009)
+12-12 21:12:17.028 I dongle: type0x23 len=17 33433a42303a45443a35393a39303a3835
+12-12 21:12:17.297 I dongle: BoxSettings "{"MDLinkType":"AndroidAuto","MDModel":"","MDOSVersion":"","MDLinkVersion":"","btMacAddr":"3C:B0:ED:59:90:85","btName":"Nothing Phone (3a) Pro","cpuTemp":34}"
+12-12 21:12:17.301 I dongle: type0x24 len=17 33433a42303a45443a35393a39303a3835
+12-12 21:12:17.304 I dongle: Command btConnected (1007)
+12-12 21:12:17.310 I dongle: BtPairedList "3C:B0:ED:59:90:85Nothing Phone (3a) Pro|AC:3E:B1:A9:4A:B4Pixel 7 Pro|"
+12-12 21:12:17.311 I dongle: Command autoConnectEnable (1001)
+12-12 21:12:17.313 I dongle: BoxSettings "{"MDLinkType":"AndroidAuto","MDModel":"","MDOSVersion":"","MDLinkVersion":"","btMacAddr":"3C:B0:ED:59:90:85","btName":"Nothing Phone (3a) Pro","cpuTemp":35}"
+12-12 21:12:17.315 I dongle: Plugged AndroidAuto wifi=1
+12-12 21:12:17.316 I mark: PHONE_PLUGGED +344601 ms
+12-12 21:12:17.317 I link: state -> PhoneConnected(AndroidAuto)
+12-12 21:12:18.299 I dongle: Command wifiDisconnected (1010)
+12-12 21:12:23.466 I dongle: Command wifiConnected (1009)

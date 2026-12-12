@@ -2,8 +2,18 @@ package app.neokit.ui
 
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.widget.ImageView
+import app.neokit.NeoKitApp
+import app.neokit.core.AppLog
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Canvas
+import android.graphics.drawable.Drawable
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
@@ -34,23 +44,59 @@ object Hue {
     val dash = intArrayOf(ORANGE, CORAL, PINK)
 }
 
+/** The user's own background picture (settings), decoded once per picture, not larger than the screen. */
+object Wallpaper {
+    private var key = ""
+    private var bmp: Bitmap? = null
+
+    fun forget() { key = "" }
+
+    fun get(ctx: Context): Bitmap? {
+        val uri = (ctx.applicationContext as NeoKitApp).settings.wallpaperUri
+        if (uri.isEmpty()) return null
+        if (uri == key) return bmp
+        key = uri
+        val max = maxOf(ctx.resources.displayMetrics.widthPixels, ctx.resources.displayMetrics.heightPixels)
+        bmp = runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            ctx.contentResolver.openInputStream(Uri.parse(uri)).use { BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1
+            while (bounds.outWidth / sample > max || bounds.outHeight / sample > max) sample *= 2
+            val o = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.RGB_565 }
+            ctx.contentResolver.openInputStream(Uri.parse(uri)).use { BitmapFactory.decodeStream(it, null, o) }
+        }.onFailure { AppLog.w("launcher", "cannot load the background picture", it) }.getOrNull()
+        return bmp
+    }
+}
+
 /**
- * Page background: colour gradient plus slowly wandering colour blobs (like the glass blobs of the
- * other screens). The drift is switched off on weak devices ([Glass.Level.OFF]) and while a page is
- * hidden, so it costs nothing when Android Auto runs.
+ * Page background: the user's picture (settings), or a colour gradient with slowly wandering colour
+ * blobs. The drift runs only with the setting, on devices that are not weak ([Glass.Level.OFF]) and
+ * while the page is shown, so it costs nothing when Android Auto runs.
  */
-class Backdrop(ctx: Context, level: Glass.Level, colors: IntArray) : FrameLayout(ctx) {
+class Backdrop(ctx: Context, level: Glass.Level, colors: IntArray, move: Boolean = true, wall: Bitmap? = null) : FrameLayout(ctx) {
     private val anims = ArrayList<ObjectAnimator>()
     private val density = resources.displayMetrics.density
     private fun dp(v: Int) = (v * density + 0.5f).toInt()
 
     init {
-        background = Glass.background(level)
+        if (wall != null) {
+            setBackgroundColor(Color.BLACK)
+            addView(ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setImageBitmap(wall) }, LayoutParams(-1, -1))
+            // scrim, so glass panels and text stay readable on any picture
+            addView(View(ctx).apply { setBackgroundColor(if (Night.isNight) 0xA6000000.toInt() else 0x66FFFFFF) }, LayoutParams(-1, -1))
+        } else {
+            background = Glass.background(level)
+            if (level != Glass.Level.OFF && move) blobs(level, colors)
+        }
+    }
+
+    private fun blobs(level: Glass.Level, colors: IntArray) {
         val corners = intArrayOf(Gravity.NO_GRAVITY, Gravity.END or Gravity.BOTTOM, Gravity.END or Gravity.TOP)
         val night = Night.isNight
-        if (level != Glass.Level.OFF) colors.forEachIndexed { i, c ->
+        colors.forEachIndexed { i, c ->
             val size = dp(480 + i * 70)
-            val v = View(ctx).apply {
+            val v = View(context).apply {
                 background = Glass.blob(c)
                 alpha = if (night) 0.85f else 0.7f
             }
@@ -270,5 +316,54 @@ class GaugeView(ctx: Context) : View(ctx) {
         cv.drawText(if (speed < 0) "···" else "${speed.toInt()}", cx, cy + dp(10f), number)
         label.textSize = dp(11f)
         cv.drawText("km/h", cx, cy + dp(28f), label)
+    }
+}
+
+/**
+ * App icon on a frosted glass tile: every icon gets the same rounded tile with a light rim and a
+ * gloss, so mixed icon styles look like one set. Drawn once per cell, no blur.
+ */
+class GlassIconView(ctx: Context, private val icon: Drawable?, sizeDp: Int) : View(ctx) {
+    private val density = resources.displayMetrics.density
+    private val px = (sizeDp * density + 0.5f).toInt()
+    private val box = RectF()
+    private val inner = RectF()
+    private val clip = Path()
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val gloss = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) = setMeasuredDimension(px, px)
+
+    @Suppress("DEPRECATION")
+    override fun onDraw(cv: Canvas) {
+        val p = Glass.palette()
+        box.set(0f, 0f, px.toFloat(), px.toFloat())
+        val r = px * 0.27f
+        fill.shader = LinearGradient(0f, 0f, px.toFloat(), px.toFloat(),
+            if (Night.isNight) intArrayOf(0x73FFFFFF.toInt(), 0x14FFFFFF.toInt()) else intArrayOf(0xF2FFFFFF.toInt(), 0xB3FFFFFF.toInt()), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+        cv.drawRoundRect(box, r, r, fill)
+        rim.color = p.stroke; rim.strokeWidth = density * 1.5f
+        cv.drawRoundRect(box, r, r, rim)
+
+        // the icon, a little smaller, on a softer inner plate
+        val pad = px * 0.13f
+        inner.set(pad, pad, px - pad, px - pad)
+        val ir = (px - 2 * pad) * 0.25f
+        clip.reset(); clip.addRoundRect(inner, ir, ir, Path.Direction.CW)
+        val sc = cv.save()
+        cv.clipPath(clip)
+        cv.drawRoundRect(inner, ir, ir, fill)
+        if (icon != null) {
+            val s = (px * 0.60f).toInt()
+            val off = (px - s) / 2
+            icon.setBounds(off, off, off + s, off + s)
+            icon.setTintList(null)
+            runCatching { icon?.draw(cv) }
+        }
+        // gloss over the upper half
+        gloss.shader = LinearGradient(0f, inner.top, 0f, inner.centerY(), intArrayOf(if (Night.isNight) 0x40FFFFFF else 0x99FFFFFF.toInt(), 0x00FFFFFF), null, Shader.TileMode.CLAMP)
+        cv.drawRoundRect(inner, ir, ir, gloss)
+        cv.restoreToCount(sc)
     }
 }
