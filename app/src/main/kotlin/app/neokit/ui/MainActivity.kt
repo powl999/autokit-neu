@@ -138,15 +138,24 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         pageViews[i - 1] = null
         val v = pageView(i)
         root.removeView(v); root.addView(v, idx, FrameLayout.LayoutParams(-1, -1))
+        // keep the scroll position (favourite/colour changes would otherwise jump to the top)
+        val y = findScroll(old)?.scrollY ?: 0
+        if (y > 0) findScroll(v)?.let { sv -> sv.post { sv.scrollTo(0, y) } }
         v.visibility = if (page == i) View.VISIBLE else View.GONE
         pages.setActive(v, page == i)
         dockSlot.bringToFront()
     }
 
+    private fun findScroll(v: View): android.widget.ScrollView? {
+        if (v is android.widget.ScrollView) return v
+        if (v is android.view.ViewGroup) for (k in 0 until v.childCount) findScroll(v.getChildAt(k))?.let { return it }
+        return null
+    }
+
     /** What the pages look like depends on these; rebuilt on return only when one changed. */
     private fun designKey(): String {
         val s = app.settings
-        return listOf(Night.isNight, Glass.level(this), s.accent, s.wallpaperUri, s.moveBlobs, s.glassIcons, s.language,
+        return listOf(Night.isNight, Glass.level(this), s.accent, s.wallpaperUri, s.moveBlobs, s.glassIcons, s.iconPack, s.iconWatercolor, s.language,
             s.gaugeDesign, s.dspPackage, s.hiddenApps, s.favouriteApps, EmbedProbe.summary(), GpsMeter.hasPermission(this), SystemWrite.granted(this)).joinToString()
     }
     private var builtKey = ""

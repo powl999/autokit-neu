@@ -334,4 +334,10 @@
     <string name="write_settings_open">Allow</string>
     <string name="write_settings_hint">Volume locked: tap here and allow \"Modify system settings\".</string>
     <string name="write_settings_row">Modify system settings (volume)</string>
+    <string name="set_icon_pack">Icon pack</string>
+    <string name="icon_pack_none">none (uniform tiles)</string>
+    <string name="set_icon_watercolor">Watercolour wash behind pack icons</string>
+    <string name="menu_colour">Choose colour</string>
+    <string name="colour_auto">Automatic (from the original icon)</string>
+    <string-array name="pigment_names"><item>Rose</item><item>Orange</item><item>Yellow</item><item>Green</item><item>Teal</item><item>Sky blue</item><item>Indigo</item><item>Violet</item><item>Magenta</item><item>Sepia</item><item>Grey</item></string-array>
 </resources>

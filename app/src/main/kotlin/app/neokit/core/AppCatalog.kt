@@ -93,7 +93,11 @@ object AppCatalog {
         ctx.packageManager.getActivityInfo(cmp, 0).loadIcon(ctx.packageManager)
     }.getOrNull()
 
-    private fun key(a: App, px: Int, tile: Boolean) = "${a.pkg}@$px${if (tile) "t" else "p"}"
+    private val st get() = (appCtx as app.neokit.NeoKitApp).settings
+    private fun pack() = st.iconPack
+    private fun style(a: App) = if (pack().isEmpty() || !st.iconWatercolor) "" else
+        "w" + (Watercolor.parse(st.iconColors)[a.pkg]?.let { "%06X".format(it and 0xFFFFFF) } ?: "")
+    private fun key(a: App, px: Int, tile: Boolean) = "${a.pkg}@$px${if (tile) "t" else "p"}~${pack()}${style(a)}"
 
     /** Rendered icon from memory, or null (then [iconAsync] renders it). */
     fun iconBitmap(a: App, px: Int, tile: Boolean): Bitmap? = bitmaps.get(key(a, px, tile))
@@ -103,7 +107,7 @@ object AppCatalog {
         io.execute {
             val k = key(a, px, tile)
             val b = bitmaps.get(k)
-                ?: (readDisk(a, k) ?: IconRenderer.render(appCtx, a, icon(appCtx, a), px, tile).also { writeDisk(a, k, it) })
+                ?: (readDisk(a, k) ?: renderIcon(a, px, tile).also { writeDisk(a, k, it) })
                     .also { bitmaps.put(k, it) }
             main.post { done(b) }
         }
@@ -130,6 +134,26 @@ object AppCatalog {
             f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
+
+    /** Icon pack first (if chosen), else the uniform tile. */
+    private fun renderIcon(a: App, px: Int, tile: Boolean): Bitmap {
+        val own = icon(appCtx, a)
+        IconPack.get(appCtx, pack())?.render(a, own, px)?.let { b ->
+            if (!st.iconWatercolor) return b
+            // watercolour wash in the app's colour (own choice or taken from its original icon)
+            val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(out)
+            Watercolor.wash(c, px, Watercolor.parse(st.iconColors)[a.pkg] ?: Watercolor.colourOf(own, a.pkg), a.pkg)
+            val inset = (px * 0.13f).toInt()
+            c.drawBitmap(b, null, android.graphics.Rect(inset, inset, px - inset, px - inset),
+                android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+            return out
+        }
+        return IconRenderer.render(appCtx, a, own, px, tile)
+    }
+
+    /** Icon settings of one app changed: render again on next use. */
+    fun refreshIcon(pkg: String) = dropIcon(pkg)
 
     private fun dropIcon(pkg: String) {
         bitmaps.snapshot().keys.filter { it.startsWith("$pkg@") }.forEach { bitmaps.remove(it) }

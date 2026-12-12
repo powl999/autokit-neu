@@ -88,3 +88,10 @@ Offene Punkte aus dem Auftrag, selbst entschieden. Jede Entscheidung mit Grund; 
   (8 MB) und als PNG im Cache-Ordner (je App-Version). Icon-Packs: weggelassen – keine Pakete auf dem Radio
   bekannt, Aufwand (appfilter.xml parsen) nicht „billig“.
 - **Ausblenden:** NeoKit und `com.android.settings` nie ausblendbar (`AppLists.canHide`).
+- **Icon-Packs (nachträglich, auf Pauls Wunsch):** Standardformat `appfilter.xml` (ADW/Nova/Go), Auswahl in
+  Einstellungen › Design. Vom Pack nicht abgedeckte Apps: Hintergrund/Maske/Skalierung des Packs; hat das Pack
+  keine (z. B. Arcticons), das einfarbige Themen-Symbol der App (Android 13+), sonst Graustufen.
+  Aquarell-Modus (Standard an): Pack-Symbol auf Aquarell-Flecken (überlagerte Pigment-Kreise mit dunklerem Rand +
+  Papierkörnung), Farbe aus dem Original-Symbol oder pro App per Langdruck › „Farbe wählen“ (11 Pigmente).
+  Test-Pack am Tablet: Arcticons 15.4.7 von F-Droid (Open Source, Entwickler-Signatur geprüft, minSdk 21 →
+  läuft auch am Radio mit API 28).

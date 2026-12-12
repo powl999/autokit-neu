@@ -60,6 +60,12 @@ class Settings(ctx: Context) {
     var moveBlobs by bool(true)
     /** App icons on frosted glass tiles (one look for all icons). */
     var glassIcons by bool(true)
+    /** Installed icon pack (package) for the app list; empty = own uniform tiles. */
+    var iconPack by str("")
+    /** Icon pack symbols on a watercolour wash. */
+    var iconWatercolor by bool(true)
+    /** Own wash colour per app: "pkg=#RRGGBB|..."; missing = from the original icon. */
+    var iconColors by str("")
 
     // Link
     var transport by str("usb")               // usb | bridge | mock

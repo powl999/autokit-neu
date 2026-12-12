@@ -335,4 +335,10 @@
     <string name="write_settings_open">Freigeben</string>
     <string name="write_settings_hint">Lautstärke gesperrt: hier tippen und „Systemeinstellungen ändern“ erlauben.</string>
     <string name="write_settings_row">Systemeinstellungen ändern (Lautstärke)</string>
+    <string name="set_icon_pack">Icon-Pack</string>
+    <string name="icon_pack_none">keins (einheitliche Kacheln)</string>
+    <string name="set_icon_watercolor">Aquarell-Hintergrund hinter Pack-Symbolen</string>
+    <string name="menu_colour">Farbe wählen</string>
+    <string name="colour_auto">Automatisch (aus dem Original-Symbol)</string>
+    <string-array name="pigment_names"><item>Rosa</item><item>Orange</item><item>Gelb</item><item>Grün</item><item>Türkis</item><item>Himmelblau</item><item>Indigo</item><item>Violett</item><item>Magenta</item><item>Sepia</item><item>Grau</item></string-array>
 </resources>

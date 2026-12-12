@@ -15,6 +15,7 @@ import app.neokit.audio.MicCapture
 import app.neokit.audio.MicTest
 import app.neokit.core.AppLog
 import app.neokit.core.AppCatalog
+import app.neokit.core.IconPack
 import app.neokit.logic.AppLists
 import app.neokit.core.DeviceInfo
 import app.neokit.link.DongleState
@@ -151,6 +152,9 @@ class SettingsActivity : BaseActivity() {
         }
         ui.switch(c, getString(R.string.set_move_blobs), st.moveBlobs) { st.moveBlobs = it; rerender() }
         ui.switch(c, getString(R.string.set_glass_icons), st.glassIcons) { st.glassIcons = it; rerender() }
+        ui.choice(c, getString(R.string.set_icon_pack), listOf("" to getString(R.string.icon_pack_none)) +
+            IconPack.installed(this).map { it.first to it.second }, st.iconPack) { st.iconPack = it }
+        ui.switch(c, getString(R.string.set_icon_watercolor), st.iconWatercolor) { st.iconWatercolor = it }
         ui.buttonRow(c, getString(R.string.btn_wallpaper_pick) to { pickWallpaper() },
             getString(R.string.btn_wallpaper_clear) to { st.wallpaperUri = ""; Wallpaper.forget(); rerender() })
         ui.text(getString(R.string.hint_wallpaper), 14f, dim = true).also { c.addView(it) }

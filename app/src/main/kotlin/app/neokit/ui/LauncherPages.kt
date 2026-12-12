@@ -21,6 +21,7 @@ import android.view.View.MeasureSpec
 import app.neokit.NeoKitApp
 import app.neokit.R
 import app.neokit.core.AppCatalog
+import app.neokit.core.Watercolor
 import app.neokit.logic.AppLists
 import app.neokit.core.GpsMeter
 import app.neokit.link.DongleState
@@ -477,6 +478,7 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
             }
             if (i < f.size - 1) items += act.getString(R.string.menu_move_right) to { saveFavs(AppLists.move(f, a.pkg, 1)) }
         }
+        if (settings.iconPack.isNotEmpty() && settings.iconWatercolor) items += act.getString(R.string.menu_colour) to { chooseColour(a) }
         if (AppLists.canHide(a.pkg, act.packageName)) items += act.getString(R.string.menu_hide) to {
             settings.hiddenApps = AppLists.join(AppLists.toggle(hidden(), a.pkg))
             app.neokit.core.AppLog.i("launcher", "hidden + ${a.pkg}")
@@ -485,6 +487,20 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
         AlertDialog.Builder(act).setTitle(a.label)
             .setItems(items.map { it.first }.toTypedArray()) { _, w -> items[w].second() }
             .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    /** Watercolour of one app's icon: automatic (from its original icon) or one of the pigments. */
+    private fun chooseColour(a: AppCatalog.App) {
+        val colours = Watercolor.pigments
+        val names = act.resources.getStringArray(R.array.pigment_names)
+        val labels = arrayOf(act.getString(R.string.colour_auto)) + colours.indices.map { names.getOrElse(it) { "#%06X".format(colours[it] and 0xFFFFFF) } }
+        AlertDialog.Builder(act).setTitle(a.label).setItems(labels) { _, w ->
+            val m = Watercolor.parse(settings.iconColors).toMutableMap()
+            if (w == 0) m.remove(a.pkg) else m[a.pkg] = colours[w - 1]
+            settings.iconColors = Watercolor.join(m)
+            AppCatalog.refreshIcon(a.pkg)
+            (act as? MainActivity)?.rebuildPage(app.neokit.logic.Pages.APPS)
+        }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
     private fun saveFavs(l: List<String>) {

@@ -169,3 +169,6 @@ DSP-Stufe: noch keine gewählt; erwartet Stufe 3 (API 28, fremde System-App).
   Lautstärke-Karte, Zeile + Knopf in Einstellungen › Start. Tablet: Dialog → Systemseite → erlaubt; Regler
   setzt STREAM_MUSIC (8→13→7 gemessen). Am Radio ungetestet.
 - Nicht getestet: Kantenzone/Griff über laufendem AA, Lenkradtasten-Seitenwechsel, alles mit Dongle.
+- **Icon-Pack + Aquarell** (21:15–21:22, Tablet): Arcticons installiert und gewählt (50 978 Zuordnungen geladen),
+  alle Apps im Pack-Stil, Aquarell-Flecken in Eigenfarbe, Farbwahl pro App gespeichert und zurücksetzbar,
+  Scroll-Position bleibt beim Neuaufbau. Am Radio ungetestet (dort muss das Pack erst installiert werden).
