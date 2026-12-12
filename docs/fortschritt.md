@@ -89,7 +89,8 @@ Testgeräte: Linux-PC mit Dongle (pyusb), Tablet Rebecco K30 (Android 15, Unisoc
 
 | Punkt | Stand | Nachweis |
 |---|---|---|
-| Vier Seiten: Auto (Bild), Klang, Apps, Tacho; unten eine Leiste zum Umschalten | ✅ | K30: Leiste und alle vier Seiten per Screenshots geprüft (`--ei page 0..3` nur im Debug-Build) |
+| Vier Seiten: Auto (Bild), Klang, Apps, Tacho; unten eine Leiste mit Symbolen, deren farbiger Fleck beim Wechsel gleitet | ✅ | K30: Leiste und alle vier Seiten per Screenshots geprüft (`--ei page 0..3` nur im Debug-Build) |
+| Verspielter Look: jede Seite eigene Farben, langsam wandernde Farbkleckse, große Uhr mit Datum, Knopf Tag/Nacht oben rechts, Tacho als Rundinstrument mit farbigem Bogen, runde Musik-Tasten, DSP-Knopf in Farbverlauf | ✅/🟡 | K30 (Tag und Nacht): Screenshots; Umschalten Tag/Nacht per Knopf geprüft. Wandernde Kleckse nur als Standbild geprüft, auf schwachen Geräten (Effektstufe „aus“) sind sie still. Flüssigkeit am Radio nicht gemessen |
 | Wischen zwischen den Seiten; über dem laufenden Android-Auto-Bild kein Wischen (die Ränder braucht Android Auto selbst), dort öffnet der Griff links das Menü | ✅ | K30: Wisch Klang → Apps → Klang; vom Bild über Menü/Leiste zurück |
 | Klang: Medienlautstärke, Musik-Tasten, DSP-Knopf, NeoKit-/Android-Einstellungen | 🟡 | Seite gebaut und angezeigt; Lautstärke und Musik-Tasten nicht bedient. **DSP-Knopf am Radio ungetestet** |
 | DSP: NeoKit kann die Klang-App des Radios nur öffnen, nicht einbetten (ihre Einstellungen sitzen im MCU des Autos). Gesucht wird die eingestellte App, dann `com.tw.eq` (MT8163-Radios), `com.ts.set.dsp` (Junsun), dann der Name; lange drücken wählt eine andere | 🟡 | am K30 gibt es keine DSP-App (Hinweistext erscheint); Paketname des ESSGOO-Radios nicht am Gerät geprüft (aus dem Internet: `com.tw.eq`) |

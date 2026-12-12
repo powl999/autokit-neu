@@ -94,19 +94,24 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         page = i2
         menuOpen = false
         val w = root.width
-        val slide = w > 0 && i2 != 0 && old != 0
+        val anim = w > 0
+        val slide = anim && i2 != 0 && old != 0
         if (i2 != 0) {
             val v = pageView(i2)
             v.visibility = View.VISIBLE
-            if (slide) { v.alpha = 1f; v.translationX = (if (i2 > old) w else -w).toFloat(); v.animate().translationX(0f).setDuration(220).start() }
-            else { v.animate().cancel(); v.alpha = 1f; v.translationX = 0f }
+            pages.setActive(v, true)
+            if (slide) { v.alpha = 0.4f; v.translationX = (if (i2 > old) w / 5 else -w / 5).toFloat(); v.animate().alpha(1f).translationX(0f).setDuration(260).start() }
+            else if (anim) { v.alpha = 0f; v.scaleX = 0.96f; v.scaleY = 0.96f; v.translationX = 0f; v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).start() }
+            else { v.animate().cancel(); v.alpha = 1f; v.scaleX = 1f; v.scaleY = 1f; v.translationX = 0f }
         }
         if (old != 0) pageViews[old - 1]?.let { v ->
-            if (slide) v.animate().alpha(0f).setDuration(220).withEndAction { if (page != old) v.visibility = View.GONE; v.alpha = 1f }.start()
-            else { v.animate().cancel(); v.alpha = 1f; v.visibility = View.GONE }
+            pages.setActive(v, false)
+            if (anim) v.animate().alpha(0f).scaleX(0.97f).scaleY(0.97f).setDuration(200)
+                .withEndAction { if (page != old) v.visibility = View.GONE; v.alpha = 1f; v.scaleX = 1f; v.scaleY = 1f }.start()
+            else { v.animate().cancel(); v.alpha = 1f; v.scaleX = 1f; v.scaleY = 1f; v.visibility = View.GONE }
         }
         dockSlot.bringToFront()
-        rebuildDock()
+        pages.selectDock(i2, anim)
         updateState()
     }
 
@@ -128,7 +133,8 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
 
     private fun rebuildDock() {
         dockSlot.removeAllViews()
-        dockSlot.addView(pages.dock(page), FrameLayout.LayoutParams(-1, -2))
+        dockSlot.addView(pages.dock().also { it.select(page, false) }, FrameLayout.LayoutParams(-1, -2))
+        dockSlot.bringToFront()   // pages are added later and would cover the dock
     }
 
     private fun askGps() {
