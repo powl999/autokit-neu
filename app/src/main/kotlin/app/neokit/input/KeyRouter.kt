@@ -107,6 +107,10 @@ object KeyRouter {
             KeyAction.APP_SHOW_HOME -> service?.let { s ->
                 s.startActivity(Intent(s, app.neokit.ui.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
+            KeyAction.APP_NEXT_PAGE, KeyAction.APP_PREV_PAGE -> service?.let { s ->
+                s.startActivity(Intent(s, app.neokit.ui.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    .putExtra(app.neokit.ui.MainActivity.EXTRA_PAGE_STEP, if (action == KeyAction.APP_NEXT_PAGE) 1 else -1))
+            }
             else -> action.commands.forEach { service?.sendCommand(it) }
         }
         return true

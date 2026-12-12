@@ -8,11 +8,11 @@
     <string name="version">Version</string>
     <string name="estimated">(geschätzt)</string>
     <string name="recommended">Empfohlen</string>
-    <string name="state_starting">Startet …</string>
+    <string name="state_starting">Dongle verbindet …</string>
     <string name="state_stopped">Gestoppt</string>
     <string name="state_no_dongle">Kein Dongle gefunden</string>
     <string name="state_permission">USB-Freigabe fehlt</string>
-    <string name="state_waiting_phone">Warte auf Handy …</string>
+    <string name="state_waiting_phone">Handy verbindet …</string>
     <string name="state_phone_connected">Handy verbunden, warte auf Bild</string>
     <string name="state_streaming">Android Auto läuft</string>
     <string name="state_backoff">Neuer Versuch (%1$d): %2$s</string>
@@ -231,6 +231,8 @@
         <item>Auswählen</item>
         <item>Tag/Nacht umschalten</item>
         <item>NeoKit-Menü</item>
+        <item>Nächste Startseite</item>
+        <item>Vorherige Startseite</item>
     </string-array>
 
     <!-- launcher pages -->
@@ -304,4 +306,28 @@
         <item>Pink</item>
         <item>Rot</item>
     </string-array>
+    <string name="embed_testing">DSP-Einbettung wird getestet …</string>
+    <string name="embed_stage">Einbettung: %1$s</string>
+    <string name="apps_loading">Apps werden geladen …</string>
+    <string name="menu_fav_add">Zu Favoriten</string>
+    <string name="menu_fav_remove">Aus Favoriten entfernen</string>
+    <string name="menu_move_first">An den Anfang</string>
+    <string name="menu_move_left">Einen Platz nach vorne</string>
+    <string name="menu_move_right">Einen Platz nach hinten</string>
+    <string name="menu_hide">Ausblenden</string>
+    <string name="aa_steps">Dongle %1$s  ·  Handy %2$s  ·  Bild %3$s</string>
+    <string name="sec_launcher">Startbildschirm</string>
+    <string name="set_dsp_app">DSP-App</string>
+    <string name="dsp_not_chosen">nicht gewählt</string>
+    <string name="btn_embed_test">Einbettung neu testen</string>
+    <string name="set_gauge">Tacho-Design</string>
+    <string name="gauge_analog">Analog</string>
+    <string name="gauge_digital">Digital</string>
+    <string name="gauge_minimal">Minimal</string>
+    <string name="set_hidden_apps">Ausgeblendete Apps</string>
+    <string name="hidden_none">keine</string>
+    <string name="hidden_hint">Antippen blendet die App wieder ein.</string>
+    <string name="hint_gauge">Auch per Langdruck auf den Tacho umschaltbar.</string>
+    <string name="sec_launcher_stats">Startbildschirm</string>
+    <string name="hint_pages_aa">Über dem laufenden Bild: Griff links antippen = Menü, vom Griff wegziehen = nächste Seite. Lenkradtaste: Aktion „Nächste Startseite“.</string>
 </resources>

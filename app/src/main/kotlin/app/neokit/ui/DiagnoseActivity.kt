@@ -23,6 +23,7 @@ class DiagnoseActivity : BaseActivity() {
     private var prevAt = 0L
     private var logView: TextView? = null
     private var marksBox: LinearLayout? = null
+    private var launcherBox: LinearLayout? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,6 +44,8 @@ class DiagnoseActivity : BaseActivity() {
             R.string.d_busy, R.string.d_dec_errors, R.string.d_bitrate)
         card(R.string.sec_audio, R.string.d_sinks, R.string.d_roles, R.string.d_audio_bytes, R.string.d_underruns, R.string.d_audio_lat,
             R.string.d_mic)
+        val lsc = ui.card(col, getString(R.string.sec_launcher_stats))
+        launcherBox = lsc
         val mc = ui.card(col, getString(R.string.sec_marks))
         marksBox = mc
         val bc = ui.card(col, getString(R.string.sec_actions))
@@ -101,6 +104,11 @@ class DiagnoseActivity : BaseActivity() {
         set(R.string.d_mic, (if (s.micActive) "aktiv %.0f %%".format(s.micLevel * 100) else "aus") + " / ${kb(stats[Stat.MIC_BYTES])}")
         System.arraycopy(stats, 0, prev, 0, stats.size)
         prevAt = now
+        launcherBox?.let { box ->
+            while (box.childCount > 1) box.removeViewAt(1)
+            LauncherStats.rows().forEach { (k, v) -> ui.row(box, k, v) }
+            EmbedProbe.report().takeIf { it.isNotEmpty() }?.let { box.addView(ui.text(it, 12f, mono = true)) }
+        }
         marksBox?.let { box ->
             while (box.childCount > 1) box.removeViewAt(1)
             Marks.rows().forEach { (m, at, d) -> ui.row(box, m.name.lowercase().replace('_', ' '), if (at < 0) "—" else "$at ms  (+$d)") }

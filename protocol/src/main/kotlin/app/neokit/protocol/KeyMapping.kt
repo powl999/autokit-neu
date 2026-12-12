@@ -20,7 +20,9 @@ enum class KeyAction(val commands: IntArray) {
     SELECT(intArrayOf(Cmd.SELECT_DOWN, Cmd.SELECT_UP)),
     /** App-side actions (not sent to the dongle). */
     APP_TOGGLE_NIGHT(intArrayOf()),
-    APP_SHOW_HOME(intArrayOf());
+    APP_SHOW_HOME(intArrayOf()),
+    APP_NEXT_PAGE(intArrayOf()),
+    APP_PREV_PAGE(intArrayOf());
 
     val isAppAction get() = name.startsWith("APP_")
 }

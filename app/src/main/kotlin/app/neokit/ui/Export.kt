@@ -87,6 +87,9 @@ object Export {
             val st = LongArray(Stat.COUNT).also { NativeLink.nativeStats(it) }
             sb.append("\n== Zähler ==\n").append(st.joinToString(" ")).append('\n')
         }
+        sb.append("\n== Startbildschirm ==\n")
+        LauncherStats.rows().forEach { (k, v) -> sb.append("$k: $v\n") }
+        EmbedProbe.report().takeIf { it.isNotEmpty() }?.let { sb.append(it).append('\n') }
         sb.append("\n== Log ==\n").append(AppLog.exportText())
         return sb.toString()
     }

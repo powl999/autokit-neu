@@ -7,11 +7,11 @@
     <string name="version">Version</string>
     <string name="estimated">(estimated)</string>
     <string name="recommended">Recommended</string>
-    <string name="state_starting">Starting …</string>
+    <string name="state_starting">Dongle connecting …</string>
     <string name="state_stopped">Stopped</string>
     <string name="state_no_dongle">No dongle found</string>
     <string name="state_permission">USB permission missing</string>
-    <string name="state_waiting_phone">Waiting for phone …</string>
+    <string name="state_waiting_phone">Phone connecting …</string>
     <string name="state_phone_connected">Phone connected, waiting for picture</string>
     <string name="state_streaming">Android Auto running</string>
     <string name="state_backoff">Retrying (%1$d): %2$s</string>
@@ -230,6 +230,8 @@
         <item>Select</item>
         <item>Toggle day/night</item>
         <item>NeoKit menu</item>
+        <item>Next home page</item>
+        <item>Previous home page</item>
     </string-array>
 
     <!-- launcher pages -->
@@ -303,4 +305,28 @@
         <item>Pink</item>
         <item>Red</item>
     </string-array>
+    <string name="embed_testing">Testing DSP embedding …</string>
+    <string name="embed_stage">Embedding: %1$s</string>
+    <string name="apps_loading">Loading apps …</string>
+    <string name="menu_fav_add">Add to favourites</string>
+    <string name="menu_fav_remove">Remove from favourites</string>
+    <string name="menu_move_first">Move to start</string>
+    <string name="menu_move_left">Move one place forward</string>
+    <string name="menu_move_right">Move one place back</string>
+    <string name="menu_hide">Hide</string>
+    <string name="aa_steps">Dongle %1$s  ·  Phone %2$s  ·  Picture %3$s</string>
+    <string name="sec_launcher">Home screen</string>
+    <string name="set_dsp_app">DSP app</string>
+    <string name="dsp_not_chosen">not chosen</string>
+    <string name="btn_embed_test">Test embedding again</string>
+    <string name="set_gauge">Speedometer design</string>
+    <string name="gauge_analog">Analog</string>
+    <string name="gauge_digital">Digital</string>
+    <string name="gauge_minimal">Minimal</string>
+    <string name="set_hidden_apps">Hidden apps</string>
+    <string name="hidden_none">none</string>
+    <string name="hidden_hint">Tap to show the app again.</string>
+    <string name="hint_gauge">Long press on the speedometer also switches.</string>
+    <string name="sec_launcher_stats">Home screen</string>
+    <string name="hint_pages_aa">Over the live picture: tap the left handle = menu, drag away from it = next page. Steering key: action \"Next home page\".</string>
 </resources>

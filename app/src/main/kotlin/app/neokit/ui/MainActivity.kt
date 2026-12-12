@@ -22,6 +22,8 @@ import app.neokit.core.AppLog
 import app.neokit.core.DeviceInfo
 import app.neokit.core.GpsMeter
 import app.neokit.core.Marks
+import app.neokit.core.AppCatalog
+import app.neokit.logic.Pages
 import app.neokit.link.DongleState
 import app.neokit.link.LinkService
 import app.neokit.protocol.Cmd
@@ -93,6 +95,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         val i2 = i.coerceIn(0, 3)
         if (i2 == page) return
         val old = page
+        LauncherStats.measureSwitch(this)
         page = i2
         menuOpen = false
         val w = root.width
@@ -102,13 +105,14 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
             val v = pageView(i2)
             v.visibility = View.VISIBLE
             pages.setActive(v, true)
+            if (anim) v.animate().withLayer()
             if (slide) { v.alpha = 0.4f; v.translationX = (if (i2 > old) w / 5 else -w / 5).toFloat(); v.animate().alpha(1f).translationX(0f).setDuration(260).start() }
             else if (anim) { v.alpha = 0f; v.scaleX = 0.96f; v.scaleY = 0.96f; v.translationX = 0f; v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).start() }
             else { v.animate().cancel(); v.alpha = 1f; v.scaleX = 1f; v.scaleY = 1f; v.translationX = 0f }
         }
         if (old != 0) pageViews[old - 1]?.let { v ->
             pages.setActive(v, false)
-            if (anim) v.animate().alpha(0f).scaleX(0.97f).scaleY(0.97f).setDuration(200)
+            if (anim) v.animate().withLayer().alpha(0f).scaleX(0.97f).scaleY(0.97f).setDuration(200)
                 .withEndAction { if (page != old) v.visibility = View.GONE; v.alpha = 1f; v.scaleX = 1f; v.scaleY = 1f }.start()
             else { v.animate().cancel(); v.alpha = 1f; v.scaleX = 1f; v.scaleY = 1f; v.visibility = View.GONE }
         }
@@ -125,8 +129,31 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         return v
     }
 
+    /** One page again (favourites, hidden apps, new app list); the others stay. */
+    fun rebuildPage(i: Int) {
+        if (i !in 1..3) return
+        val old = pageViews[i - 1] ?: return
+        val idx = root.indexOfChild(old)
+        root.removeView(old)
+        pageViews[i - 1] = null
+        val v = pageView(i)
+        root.removeView(v); root.addView(v, idx, FrameLayout.LayoutParams(-1, -1))
+        v.visibility = if (page == i) View.VISIBLE else View.GONE
+        pages.setActive(v, page == i)
+        dockSlot.bringToFront()
+    }
+
+    /** What the pages look like depends on these; rebuilt on return only when one changed. */
+    private fun designKey(): String {
+        val s = app.settings
+        return listOf(Night.isNight, Glass.level(this), s.accent, s.wallpaperUri, s.moveBlobs, s.glassIcons, s.language,
+            s.gaugeDesign, s.dspPackage, s.hiddenApps, s.favouriteApps, EmbedProbe.summary(), GpsMeter.hasPermission(this)).joinToString()
+    }
+    private var builtKey = ""
+
     /** Day/night or language switch, changed favourites: build the pages again. */
     fun rebuildLauncher() {
+        builtKey = designKey()
         for (i in pageViews.indices) { pageViews[i]?.let { root.removeView(it) }; pageViews[i] = null }
         pages.clear()
         rebuildDock()
@@ -156,6 +183,17 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         handleIntent(intent)
         LinkService.start(this, "activity")
         askPermissions()
+        appsObs = AppCatalog.observe { rebuildPage(Pages.APPS) }   // list loaded or app (un)installed
+        root.post { if (LauncherStats.homeDrawnMs < 0) LauncherStats.homeDrawnMs = android.os.SystemClock.elapsedRealtime() - Marks.get(Marks.M.PROCESS_START) }
+    }
+
+    private var appsObs: (() -> Unit)? = null
+
+    override fun onDestroy() { appsObs?.invoke(); super.onDestroy() }
+
+    companion object {
+        const val EXTRA_PAGE = "app.neokit.page"
+        const val EXTRA_PAGE_STEP = "app.neokit.pagestep"
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -164,6 +202,9 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
     }
 
     private fun handleIntent(i: Intent?) {
+        // back bar over the DSP app / page keys: exact page
+        i?.getIntExtra(EXTRA_PAGE, -1)?.let { if (it >= 0) { i.removeExtra(EXTRA_PAGE); showPage(it) } }
+        i?.getIntExtra(EXTRA_PAGE_STEP, 0)?.let { if (it != 0) { i.removeExtra(EXTRA_PAGE_STEP); showPage(Pages.step(page, it)) } }
         // test hook (debug builds only): adb shell am start ... --es transport mock|bridge|usb
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             i?.getStringExtra("transport")?.let { t ->
@@ -187,7 +228,9 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         unobserve = DongleState.observe { updateState() }
         main.post(ticker)
         if (GpsMeter.hasPermission(this)) GpsMeter.start(this)
-        if (::dockSlot.isInitialized) rebuildLauncher()   // design settings may have changed
+        BackBar.hide(this)
+        // rebuilding all pages costs ~100 ms on the radio: only when a design setting changed
+        if (::dockSlot.isInitialized && designKey() != builtKey) rebuildLauncher()
     }
 
     override fun onStop() {
@@ -229,8 +272,25 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         root.addView(videoFrame, FrameLayout.LayoutParams(-1, -1))
         overlay = FrameLayout(this)
         root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        // Edge zone over the live picture: tap opens the menu, a vertical or sideways drag that starts
+        // here changes the page. Touches outside it go to Android Auto unchanged.
         handle = View(this).apply {
             setOnClickListener { menuOpen = true; updateState() }
+            var downX = 0f; var downY = 0f; var fired = false
+            setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; fired = false }
+                    MotionEvent.ACTION_MOVE -> if (!fired) {
+                        val dx = e.rawX - downX; val dy = e.rawY - downY
+                        if (dx > ui.dp(48) || kotlin.math.abs(dy) > ui.dp(48)) {
+                            fired = true
+                            showPage(if (dx > 0 || dy < 0) Pages.step(page, 1) else Pages.step(page, -1))
+                        }
+                    }
+                    MotionEvent.ACTION_UP -> if (!fired) v.performClick()
+                }
+                true
+            }
         }
         root.addView(handle, FrameLayout.LayoutParams(ui.dp(28), ui.dp(96), Gravity.START or Gravity.CENTER_VERTICAL))
         dockSlot = FrameLayout(this).apply { setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(10)) }
@@ -298,6 +358,12 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         overlay.background?.alpha = if (streaming) 140 else 255
         stateText?.text = LinkService.stateText(this, st)
         val d = StringBuilder()
+        // steps until the picture: never an empty area on the AA page
+        if (!streaming) {
+            val step = when (st) { State.Opening, State.Starting -> 1; State.WaitingForPhone -> 2; is State.PhoneConnected -> 3; else -> 0 }
+            if (step > 0) d.append(getString(R.string.aa_steps, if (step > 1) "✓" else "…", if (step > 2) "✓" else if (step == 2) "…" else "–",
+                if (step == 3) "…" else "–")).append('\n')
+        }
         if (DongleState.linkType.isNotEmpty()) d.append(getString(R.string.detail_link, DongleState.linkType)).append('\n')
         if (DongleState.phoneName.isNotEmpty()) d.append(getString(R.string.detail_phone, DongleState.phoneName, DongleState.phoneModel)).append('\n')
         if (DongleState.firmware.isNotEmpty()) d.append(getString(R.string.detail_dongle, DongleState.btName, DongleState.firmware)).append('\n')
@@ -309,6 +375,21 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         keepScreenOn(streaming && app.settings.keepScreenOn)
         val v = listOf(DongleState.videoW, DongleState.videoH, DongleState.requestedW, DongleState.requestedH)
         if (v != lastVideo) { lastVideo = v; layoutVideo() }
+    }
+
+    /**
+     * The AA page must get the whole display profile: if system bars shrink the window, the picture
+     * would be scaled down and the reported area would be wrong. Shown in the diagnose screen.
+     */
+    private fun checkArea(reqW: Int, reqH: Int, aw: Int, ah: Int, f: VideoFit) {
+        val real = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealMetrics(real)
+        val full = root.width >= real.widthPixels && root.height >= real.heightPixels
+        val scaled = f.surfaceW < reqW || f.surfaceH < reqH
+        LauncherStats.areaOk = full && !scaled
+        LauncherStats.areaText = "Profil ${reqW}x$reqH, Fenster ${root.width}x${root.height} von ${real.widthPixels}x${real.heightPixels}, " +
+            "Fläche ${aw}x$ah, Bild ${f.surfaceW}x${f.surfaceH}" +
+            (if (!full) " – Systemleisten verkleinern das Fenster" else "") + (if (scaled) " – Bild verkleinert" else "")
     }
 
     /** Fit the video (aspect kept) into the screen minus the profile's safe-area margins. */
@@ -325,6 +406,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         if (aw <= 0 || ah <= 0) return
         val f = VideoFit.compute(vw, vh, reqW, reqH, aw, ah)
         fit = f
+        checkArea(reqW, reqH, aw, ah, f)
         val lp = surfaceView.layoutParams as FrameLayout.LayoutParams
         if (lp.width == f.surfaceW && lp.height == f.surfaceH && videoFrame.paddingLeft == ml && videoFrame.paddingTop == mt) return
         videoFrame.setPadding(ml, mt, mr, mb)
