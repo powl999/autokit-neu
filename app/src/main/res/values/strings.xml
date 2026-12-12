@@ -232,4 +232,52 @@
         <item>Tag/Nacht umschalten</item>
         <item>NeoKit-Menü</item>
     </string-array>
+
+    <!-- launcher pages -->
+    <string name="page_auto">Auto</string>
+    <string name="page_sound">Klang</string>
+    <string name="page_dash">Tacho</string>
+    <string name="sec_volume">Lautstärke</string>
+    <string name="dsp_open">DSP öffnen</string>
+    <string name="dsp_choose">Klang-App wählen</string>
+    <string name="dsp_hint">DSP, Equalizer, Balance und ASP stellt die Klang-App des Radios ein. Lange drücken, um eine andere App zu wählen.</string>
+    <string name="dsp_none">Keine Klang-App gefunden. Lange drücken und eine App wählen.</string>
+    <string name="app_start_failed">Die App konnte nicht gestartet werden.</string>
+    <string name="sec_music">Musik</string>
+    <string name="music_none">Keine Titelinformationen</string>
+    <string name="btn_media_prev">|&#171;</string>
+    <string name="btn_media_next">|&#187;</string>
+    <string name="btn_media_play">&#9654; / &#10073;&#10073;</string>
+    <string name="sec_neokit_sound">Klang bei Android Auto</string>
+    <string name="btn_system_settings">Android-Einstellungen</string>
+    <string name="btn_home_choice">Startbildschirm wählen</string>
+    <string name="sec_favourites">Favoriten</string>
+    <string name="sec_all_apps">Alle Apps</string>
+    <string name="fav_hint">App lange drücken, um sie zu den Favoriten hinzuzufügen oder zu entfernen.</string>
+    <string name="fav_add">„%1$s“ zu den Favoriten hinzufügen?</string>
+    <string name="fav_remove">„%1$s“ aus den Favoriten entfernen?</string>
+    <string name="gps_allow">GPS erlauben</string>
+    <string name="gps_allow_hint">Für Geschwindigkeit und Strecke braucht NeoKit den Zugriff auf den Standort. Der Standort wird nur im Gerät benutzt.</string>
+    <string name="gps_search">Suche GPS-Satelliten &#8230;</string>
+    <string name="gps_no_fix">Kein GPS-Empfang</string>
+    <string name="gps_last_fix">Letzter Empfang vor %1$d s</string>
+    <string name="dash_dir">Richtung</string>
+    <string name="dash_alt">Höhe</string>
+    <string name="dash_acc">Genauigkeit</string>
+    <string name="dash_sats">Satelliten</string>
+    <string name="dash_trip">Strecke</string>
+    <string name="dash_max">Höchstgeschwindigkeit</string>
+    <string name="dash_avg">Durchschnitt</string>
+    <string name="btn_trip_reset">Strecke zurücksetzen</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_km">km</string>
+    <string name="unit_m">m</string>
+    <string name="compass_n">N</string>
+    <string name="compass_ne">NO</string>
+    <string name="compass_e">O</string>
+    <string name="compass_se">SO</string>
+    <string name="compass_s">S</string>
+    <string name="compass_sw">SW</string>
+    <string name="compass_w">W</string>
+    <string name="compass_nw">NW</string>
 </resources>

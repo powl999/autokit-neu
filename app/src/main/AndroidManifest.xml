@@ -12,6 +12,10 @@
     <!-- prerequisite for a connectedDevice foreground service on Android 14+ (normal permission) -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- GPS speed / distance on the launcher's speed page; asked for when that page is opened -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -73,8 +77,6 @@
         <activity android:name=".ui.InfoActivity" android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
         <activity android:name=".ui.KeyLearnActivity" android:exported="false"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
-        <activity android:name=".ui.AppsActivity" android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
 
         <service

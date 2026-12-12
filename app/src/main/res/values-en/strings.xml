@@ -231,4 +231,52 @@
         <item>Toggle day/night</item>
         <item>NeoKit menu</item>
     </string-array>
+
+    <!-- launcher pages -->
+    <string name="page_auto">Auto</string>
+    <string name="page_sound">Sound</string>
+    <string name="page_dash">Speed</string>
+    <string name="sec_volume">Volume</string>
+    <string name="dsp_open">Open DSP</string>
+    <string name="dsp_choose">Choose sound app</string>
+    <string name="dsp_hint">DSP, equalizer, balance and ASP are set by the radio\'s sound app. Long-press to choose another app.</string>
+    <string name="dsp_none">No sound app found. Long-press and choose an app.</string>
+    <string name="app_start_failed">The app could not be started.</string>
+    <string name="sec_music">Music</string>
+    <string name="music_none">No track information</string>
+    <string name="btn_media_prev">|&#171;</string>
+    <string name="btn_media_next">|&#187;</string>
+    <string name="btn_media_play">&#9654; / &#10073;&#10073;</string>
+    <string name="sec_neokit_sound">Sound with Android Auto</string>
+    <string name="btn_system_settings">Android settings</string>
+    <string name="btn_home_choice">Choose home screen</string>
+    <string name="sec_favourites">Favourites</string>
+    <string name="sec_all_apps">All apps</string>
+    <string name="fav_hint">Long-press an app to add it to the favourites or remove it.</string>
+    <string name="fav_add">Add „%1$s“ to the favourites?</string>
+    <string name="fav_remove">Remove „%1$s“ from the favourites?</string>
+    <string name="gps_allow">Allow GPS</string>
+    <string name="gps_allow_hint">NeoKit needs location access for speed and distance. The location is only used on the device.</string>
+    <string name="gps_search">Searching for GPS satellites &#8230;</string>
+    <string name="gps_no_fix">No GPS signal</string>
+    <string name="gps_last_fix">Last signal %1$d s ago</string>
+    <string name="dash_dir">Direction</string>
+    <string name="dash_alt">Altitude</string>
+    <string name="dash_acc">Accuracy</string>
+    <string name="dash_sats">Satellites</string>
+    <string name="dash_trip">Distance</string>
+    <string name="dash_max">Top speed</string>
+    <string name="dash_avg">Average</string>
+    <string name="btn_trip_reset">Reset distance</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_km">km</string>
+    <string name="unit_m">m</string>
+    <string name="compass_n">N</string>
+    <string name="compass_ne">NE</string>
+    <string name="compass_e">E</string>
+    <string name="compass_se">SE</string>
+    <string name="compass_s">S</string>
+    <string name="compass_sw">SW</string>
+    <string name="compass_w">W</string>
+    <string name="compass_nw">NW</string>
 </resources>

@@ -2,7 +2,7 @@
 
 Private Android-App als Ersatz für AutoKit (Carlinkit CPC200-CCPA, kabelloses Android Auto) auf Android-Radios.
 
-- `app/` – Android-App (Kotlin, ohne AndroidX)
+- `app/` – Android-App (Kotlin, ohne AndroidX): Startbildschirm mit vier Seiten – Android Auto, Klang (Lautstärke, DSP-App des Radios), Apps, Tacho (GPS)
 - `native/` – C++: USB, Rahmen-Parser, H.264-Decoder, Audio
 - `protocol/` – reines Kotlin: Protokoll, Zustandsautomat, Profile, Tasten, Mock-Dongle (Unit-Tests)
 - `tools/pc/neokit_pc.py` – PC-Werkzeug (pyusb): Info, Mitschnitt, Messreihen, TCP-Brücke

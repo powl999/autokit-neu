@@ -85,6 +85,19 @@ Testgeräte: Linux-PC mit Dongle (pyusb), Tablet Rebecco K30 (Android 15, Unisoc
 | Nachtmodus (Zeit/Sensor/System) | 🟡 | manuell Tag/Nacht auf K30 ✅; Sensor/Zeit ungetestet |
 | Autostart-Test | ⬜ | ungetestet. Echter Neustart braucht Pauls PIN; ein von der Shell gesendeter Boot-Broadcast erreicht den Empfänger, bekommt aber (anders als der echte) keine Freigabe für den Vordergrunddienst → nicht aussagekräftig |
 
+## Phase 7 – Startbildschirm (Launcher)
+
+| Punkt | Stand | Nachweis |
+|---|---|---|
+| Vier Seiten: Auto (Bild), Klang, Apps, Tacho; unten eine Leiste zum Umschalten | ✅ | K30: Leiste und alle vier Seiten per Screenshots geprüft (`--ei page 0..3` nur im Debug-Build) |
+| Wischen zwischen den Seiten; über dem laufenden Android-Auto-Bild kein Wischen (die Ränder braucht Android Auto selbst), dort öffnet der Griff links das Menü | ✅ | K30: Wisch Klang → Apps → Klang; vom Bild über Menü/Leiste zurück |
+| Klang: Medienlautstärke, Musik-Tasten, DSP-Knopf, NeoKit-/Android-Einstellungen | 🟡 | Seite gebaut und angezeigt; Lautstärke und Musik-Tasten nicht bedient. **DSP-Knopf am Radio ungetestet** |
+| DSP: NeoKit kann die Klang-App des Radios nur öffnen, nicht einbetten (ihre Einstellungen sitzen im MCU des Autos). Gesucht wird die eingestellte App, dann `com.tw.eq` (MT8163-Radios), `com.ts.set.dsp` (Junsun), dann der Name; lange drücken wählt eine andere | 🟡 | am K30 gibt es keine DSP-App (Hinweistext erscheint); Paketname des ESSGOO-Radios nicht am Gerät geprüft (aus dem Internet: `com.tw.eq`) |
+| Apps: Alle mit Symbol, Favoriten per langem Drücken | 🟡 | K30: Raster mit 27 Apps im Screenshot; Favoriten nicht bedient |
+| Tacho: GPS-Tempo, Richtung, Strecke, Durchschnitt, Höchst, Höhe, Genauigkeit, Satelliten; Tempo oben in der Leiste jeder Seite | 🟡 | K30: Seite mit „Suche GPS-Satelliten“ (kein Empfang im Haus); Werte nicht mit Empfang geprüft |
+| Android Auto läuft weiter, während eine andere Seite offen ist | 🟡 | Mock-Video lief nach dem Zurückkehren weiter (Screenshot); Ton nicht angehört |
+| CarPlay (iPhone) | ⬜ | Dongle kann es laut eigener Meldung, die App wertet bisher nur Android Auto aus. Kein iPhone zum Testen da |
+
 ## Echtbetrieb K30 über PC-Brücke (12.12.)
 
 - CPU ~22–25 % eines Kerns (1280×800 aus 1920×1080-Rahmen, Karte + Musik), Java-Heap 6 MB, nativ 10 MB. USB-Direktweg ungemessen.

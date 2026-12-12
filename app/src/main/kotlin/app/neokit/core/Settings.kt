@@ -40,6 +40,11 @@ class Settings(ctx: Context) {
     var immersive by bool(true)
     var keepScreenOn by bool(true)
     var launcherMode by bool(false)
+    // Launcher pages
+    /** Package of the radio's sound/DSP app on the "Klang" page; empty = found automatically (AppCatalog.dsp). */
+    var dspPackage by str("")
+    /** Packages on top of the "Apps" page, separated by '|'. */
+    var favouriteApps by str("")
     var autostart by bool(true)
     var syncNightToPhone by bool(true)
 

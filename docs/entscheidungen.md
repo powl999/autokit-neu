@@ -44,6 +44,13 @@ Offene Punkte aus dem Auftrag, selbst entschieden. Jede Entscheidung mit Grund; 
 - PC-Brücke: `tools/pc/neokit_pc.py bridge` + `adb reverse tcp:7788 tcp:7788` gibt der App den echten Dongle über den PC (Transport „PC-Brücke“). So lässt sich die App am echten Dongle testen, ohne den Dongle an das Tablet umzustecken.
 - Test-Hook nur in Debug-Builds: `am start -n app.neokit/.ui.MainActivity --es transport mock|bridge|usb`.
 
+## Startbildschirm
+- **NeoKit ist ein Startbildschirm mit vier Seiten** (Bild von Android Auto, Klang, Apps, Tacho) in einer Activity; die bisherige App-Seite ist die erste Seite, damit USB-Start, Oberfläche und Diagnose unverändert bleiben. Der Launcher-Modus (als Standard-Startbildschirm wählbar) bleibt ein Schalter, und „Startbildschirm wählen“ führt zurück zur Systemauswahl, damit man das Radio nicht aussperrt.
+- **Kein Wischen über dem laufenden Bild**: Android Auto braucht die Ränder für seine eigenen Gesten. Dort führt der Griff am linken Rand zum Menü, sonst wischen oder die Leiste unten.
+- **DSP/Klang:** Die Klang-App des Radios wird geöffnet statt nachgebaut. Sie ist auf diesen Radios fest im System und stellt den Chip im Auto ein (Internet-Recherche: auf MT8163-Geräten `com.tw.eq`, bei Junsun `com.ts.set.dsp`); ein Ersatz ohne Kenntnis der Schnittstelle wäre raten.
+- **Standort nur für den Tacho**, abgefragt erst beim Öffnen der Tacho-Seite; der Standort bleibt im Gerät. Geschwindigkeit erscheint zusätzlich klein in der Kopfzeile der anderen Seiten.
+- Keine Wetter-/Verkehrs-Dienste ohne Auftrag: Sie bräuchten Internet und Angaben an Dritte.
+
 ## Analyse der Original-App
 - jadx-Download wurde vom Sicherheitsfilter abgelehnt; Analyse daher nur mit SDK-Werkzeugen (dexdump, aapt, strings).
 - Die APK ist mit 360-Jiagu verpackt. **Kein Entpacken zur Laufzeit** (würde das Ausführen fremden, verschleierten Codes erfordern). Das Protokoll stützt sich deshalb auf eigene Mitschnitte und öffentliche Projekte.

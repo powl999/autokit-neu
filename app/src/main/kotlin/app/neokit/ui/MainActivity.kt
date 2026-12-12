@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.usb.UsbManager
+import android.os.Handler
+import android.os.Looper
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -18,6 +20,7 @@ import android.widget.TextView
 import app.neokit.R
 import app.neokit.core.AppLog
 import app.neokit.core.DeviceInfo
+import app.neokit.core.GpsMeter
 import app.neokit.core.Marks
 import app.neokit.link.DongleState
 import app.neokit.link.LinkService
@@ -27,8 +30,9 @@ import app.neokit.protocol.Outgoing
 import app.neokit.protocol.VideoFit
 
 /**
- * Main screen: the projected Android Auto picture (SurfaceView, decoded natively) plus a light
- * glass status panel while no picture is streaming. Touch goes straight to the dongle.
+ * Home screen: the projected Android Auto picture (SurfaceView, decoded natively) plus a light
+ * glass status panel while no picture is streaming, and beside it the launcher pages of
+ * [LauncherPages] (Sound, Apps, Speed). Touch on the picture goes straight to the dongle.
  */
 class MainActivity : BaseActivity(), SurfaceHolder.Callback {
     private lateinit var root: FrameLayout
@@ -42,6 +46,99 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
     private var unobserve: (() -> Unit)? = null
     private var lastVideo = listOf(0, 0, 0, 0)
     private var fit: VideoFit? = null
+
+    // ---------------------------------------------------------------- launcher pages
+    private val pageViews = arrayOfNulls<View>(3)      // index 0 = Sound, 1 = Apps, 2 = Speed; the picture is page 0
+    private lateinit var dockSlot: FrameLayout
+    private val main = Handler(Looper.getMainLooper())
+    private var page = 0
+    private val pages by lazy { LauncherPages(this, { showPage(it) }, { askGps() }) }
+    private val ticker = object : Runnable {
+        override fun run() { pages.tick(); main.postDelayed(this, 1_000) }
+    }
+
+    /** Swipes between the pages; a horizontal drag takes over from sliders and lists, but never on the live picture. */
+    private class SwipeFrame(ctx: android.content.Context, val canSwipe: () -> Boolean, val onSwipe: (next: Boolean) -> Unit) : FrameLayout(ctx) {
+        private var downX = 0f
+        private var downY = 0f
+        private var armed = false
+        private var swiping = false
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { armed = canSwipe(); downX = ev.x; downY = ev.y; swiping = false }
+                MotionEvent.ACTION_MOVE -> if (armed && !swiping) {
+                    val dx = ev.x - downX
+                    val dy = ev.y - downY
+                    val t = resources.displayMetrics.density * 28
+                    if (kotlin.math.abs(dx) > t && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) swiping = true
+                }
+            }
+            return swiping
+        }
+
+        override fun onTouchEvent(ev: MotionEvent): Boolean {
+            if (!swiping) return false
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                swiping = false
+                val dx = ev.x - downX
+                if (kotlin.math.abs(dx) > resources.displayMetrics.density * 56) onSwipe(dx < 0)
+            }
+            return true
+        }
+    }
+
+    fun showPage(i: Int) {
+        val i2 = i.coerceIn(0, 3)
+        if (i2 == page) return
+        val old = page
+        page = i2
+        menuOpen = false
+        val w = root.width
+        val slide = w > 0 && i2 != 0 && old != 0
+        if (i2 != 0) {
+            val v = pageView(i2)
+            v.visibility = View.VISIBLE
+            if (slide) { v.alpha = 1f; v.translationX = (if (i2 > old) w else -w).toFloat(); v.animate().translationX(0f).setDuration(220).start() }
+            else { v.animate().cancel(); v.alpha = 1f; v.translationX = 0f }
+        }
+        if (old != 0) pageViews[old - 1]?.let { v ->
+            if (slide) v.animate().alpha(0f).setDuration(220).withEndAction { if (page != old) v.visibility = View.GONE; v.alpha = 1f }.start()
+            else { v.animate().cancel(); v.alpha = 1f; v.visibility = View.GONE }
+        }
+        dockSlot.bringToFront()
+        rebuildDock()
+        updateState()
+    }
+
+    private fun pageView(i: Int): View {
+        pageViews[i - 1]?.let { return it }
+        val v = when (i) { 1 -> pages.sound(); 2 -> pages.apps(); else -> pages.speedometer() }
+        pageViews[i - 1] = v
+        root.addView(v, FrameLayout.LayoutParams(-1, -1))
+        return v
+    }
+
+    /** Day/night or language switch, changed favourites: build the pages again. */
+    fun rebuildLauncher() {
+        for (i in pageViews.indices) { pageViews[i]?.let { root.removeView(it) }; pageViews[i] = null }
+        pages.clear()
+        rebuildDock()
+        if (page != 0) pageView(page).visibility = View.VISIBLE
+    }
+
+    private fun rebuildDock() {
+        dockSlot.removeAllViews()
+        dockSlot.addView(pages.dock(page), FrameLayout.LayoutParams(-1, -2))
+    }
+
+    private fun askGps() {
+        requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 2)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 2 && GpsMeter.hasPermission(this)) { GpsMeter.start(this); rebuildLauncher() }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,6 +164,8 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
             i?.getStringExtra("touch")?.let { app.settings.touchMode = it }
             // test hook: adb shell am start ... --ei stallms 800 (short "plugged, but no picture" time)
             i?.getIntExtra("stallms", 0)?.let { if (it > 0) LinkService.debugStallMs = it.toLong() }
+            // test hook: --ei page 0..3 opens a home screen page
+            i?.getIntExtra("page", -1).let { if (it != null && it >= 0) { if (it == 2 || it == 3) pageView(it).visibility = View.VISIBLE; showPage(it) } }
         }
         if (i?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
             AppLog.i("ui", "started by USB attach (permission granted by the system)")
@@ -78,9 +177,13 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         super.onStart()
         Marks.mark(Marks.M.ACTIVITY_VISIBLE)
         unobserve = DongleState.observe { updateState() }
+        main.post(ticker)
+        if (GpsMeter.hasPermission(this)) GpsMeter.start(this)
     }
 
     override fun onStop() {
+        main.removeCallbacks(ticker)
+        GpsMeter.stop()
         unobserve?.invoke()
         unobserve = null
         super.onStop()
@@ -105,7 +208,10 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
     }
 
     private fun buildRoot() {
-        root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
+        // swipes only where no live picture takes the touch
+        root = SwipeFrame(this, { page != 0 || menuOpen || DongleState.state !is State.Streaming }) { next ->
+            showPage((page + if (next) 1 else -1).coerceIn(0, 3))
+        }.apply { setBackgroundColor(0xFF000000.toInt()) }
         videoFrame = FrameLayout(this)
         surfaceView = SurfaceView(this)
         surfaceView.holder.addCallback(this)
@@ -118,6 +224,8 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
             setOnClickListener { menuOpen = true; updateState() }
         }
         root.addView(handle, FrameLayout.LayoutParams(ui.dp(28), ui.dp(96), Gravity.START or Gravity.CENTER_VERTICAL))
+        dockSlot = FrameLayout(this).apply { setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(10)) }
+        root.addView(dockSlot, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         setContentView(root)
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutVideo() }
     }
@@ -126,6 +234,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         if (!::overlay.isInitialized) return
         overlay.removeAllViews()
         overlay.background = Glass.background(ui.level)
+        if (::dockSlot.isInitialized) rebuildLauncher()
         if (ui.level != Glass.Level.OFF) {
             val deco = FrameLayout(this)
             deco.addView(View(this).apply { background = Glass.blob(ui.p.blobA) },
@@ -149,7 +258,8 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
             getString(R.string.btn_profiles) to { open(ProfilesActivity::class.java) })
         ui.buttonRow(col, getString(R.string.btn_diagnose) to { open(DiagnoseActivity::class.java) },
             getString(R.string.btn_info) to { open(InfoActivity::class.java) })
-        if (app.settings.launcherMode) ui.buttonRow(col, getString(R.string.btn_apps) to { open(AppsActivity::class.java) })
+        fun go(i: Int) { menuOpen = false; showPage(i) }
+        ui.buttonRow(col, getString(R.string.page_sound) to { go(1) }, getString(R.string.btn_apps) to { go(2) }, getString(R.string.page_dash) to { go(3) })
         val back = ui.pill(getString(R.string.btn_back_to_picture), accent = true) { menuOpen = false; updateState() }
         back.tag = "back"
         col.addView(back, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
@@ -168,8 +278,11 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
     private fun updateState() {
         val st = DongleState.state
         val streaming = st is State.Streaming
-        overlay.visibility = if (!streaming || menuOpen) View.VISIBLE else View.GONE
-        handle.visibility = if (streaming && !menuOpen) View.VISIBLE else View.GONE
+        val onAuto = page == 0
+        overlay.visibility = if (onAuto && (!streaming || menuOpen)) View.VISIBLE else View.GONE
+        handle.visibility = if (onAuto && streaming && !menuOpen) View.VISIBLE else View.GONE
+        // over the live picture nothing but the handle (left edge) covers Android Auto
+        dockSlot.visibility = if (onAuto && streaming && !menuOpen) View.GONE else View.VISIBLE
         // over live video the panel background must not hide the picture completely
         overlay.background?.alpha = if (streaming) 140 else 255
         stateText?.text = LinkService.stateText(this, st)
@@ -257,6 +370,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             when {
                 menuOpen -> { menuOpen = false; updateState() }
+                page != 0 -> showPage(0)
                 DongleState.state is State.Streaming -> { menuOpen = true; updateState() }
                 app.settings.launcherMode -> {}
                 else -> moveTaskToBack(true)
