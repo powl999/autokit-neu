@@ -6,28 +6,37 @@ import kotlin.test.assertTrue
 
 class DisplayAdvisorTest {
     @Test
-    fun typicalRadio1024x600UsesProvenSize() {
-        val s = DisplayAdvisor.suggest(DisplayFacts(1024, 600, 160))
-        assertEquals(1280 to 720, s.best.width to s.best.height)
-        // 1024 px shows 1280 px video at 0.8 -> dpi raised to keep the radio's UI size
-        assertEquals(200, s.best.dpi)
-        assertTrue(s.notes.any { it.code == "threshold_unknown" })
-        assertTrue(s.alternatives.any { it.note == "exact" && it.width == 1024 && it.height == 600 })
+    fun frameForMatchesMeasurements() {
+        assertEquals(800 to 480, LayoutRules.frameFor(800, 480))
+        assertEquals(1280 to 720, LayoutRules.frameFor(1024, 600))
+        assertEquals(1280 to 720, LayoutRules.frameFor(1280, 720))
+        assertEquals(1920 to 1080, LayoutRules.frameFor(1280, 800))
+        assertEquals(1920 to 1080, LayoutRules.frameFor(1920, 720))
+        assertEquals(null, LayoutRules.frameFor(2560, 1080))
     }
 
     @Test
-    fun weakDeviceCapsFpsAndSize() {
+    fun typicalRadio1024x600IsExact() {
+        val s = DisplayAdvisor.suggest(DisplayFacts(1024, 600, 160))
+        assertEquals(1024 to 600, s.best.width to s.best.height)
+        assertEquals(160, s.best.dpi)
+        assertTrue(s.notes.any { it.code == "frame_size" && it.args.take(2) == listOf(1280, 720) })
+    }
+
+    @Test
+    fun weakDeviceShrinksToFit720pFrame() {
         val s = DisplayAdvisor.suggest(DisplayFacts(1920, 720, 160, weakDevice = true))
-        assertEquals(1280, s.best.width)
+        assertEquals(1280 to 480, s.best.width to s.best.height)
+        assertEquals(106, s.best.dpi)
         assertEquals(25, s.best.fps)
         assertTrue(s.alternatives.none { it.width > 1280 })
-        assertTrue(s.notes.any { it.code == "weak_cap" })
+        assertTrue(s.notes.any { it.code == "weak_cap" } && s.notes.any { it.code == "scaled" })
     }
 
     @Test
-    fun smallDecoderFallsBackTo800x480() {
+    fun smallDecoderFallsBackTo800x480Frame() {
         val s = DisplayAdvisor.suggest(DisplayFacts(1280, 720, 160, decoderMaxW = 1024, decoderMaxH = 768))
-        assertEquals(800 to 480, s.best.width to s.best.height)
+        assertEquals(800 to 450, s.best.width to s.best.height)
     }
 
     @Test
@@ -35,8 +44,7 @@ class DisplayAdvisorTest {
         val s = DisplayAdvisor.suggest(DisplayFacts(800, 1280, 213, insetTop = 40, insetBottom = 0))
         assertTrue(s.notes.any { it.code == "portrait" })
         assertEquals(40, s.best.marginTop)
-        // exact fit uses the usable area (1280 x 760)
-        assertTrue(s.alternatives.any { it.note == "exact" && it.width == 1280 && it.height == 760 })
+        assertEquals(1280 to 760, s.best.width to s.best.height)
     }
 
     @Test
@@ -44,7 +52,7 @@ class DisplayAdvisorTest {
         LayoutRules.wideMinWidthDp = 1066
         try {
             val s = DisplayAdvisor.suggest(DisplayFacts(1024, 600, 160))
-            assertEquals(1280 * 160 / 1066, s.best.dpi)
+            assertEquals(1024 * 160 / 1066, s.best.dpi)
             assertTrue(s.notes.any { it.code == "dpi_lowered" })
         } finally {
             LayoutRules.wideMinWidthDp = null
@@ -81,5 +89,36 @@ class PhoneConnectPolicyTest {
         p.onUnplugged(0)
         assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(200_000))
         assertEquals(PhoneConnectPolicy.Action.Retry(5_000), p.onNotFound(205_000))
+    }
+}
+
+class VideoFitTest {
+    @Test
+    fun cropsRequestedAreaFromStandardFrame() {
+        // 1024x600 requested, AA sent 1280x720, screen 1024x600
+        val f = VideoFit.compute(1280, 720, 1024, 600, 1024, 600)
+        assertEquals(1280 to 720, f.surfaceW to f.surfaceH)
+        assertEquals(128f, f.contentLeft)
+        assertEquals(60f, f.contentTop)
+        assertEquals(0.5f, f.normX(128f + 512f))
+        assertEquals(0f, f.normX(10f))
+    }
+
+    @Test
+    fun scalesCroppedAreaToScreen() {
+        // 1920x720 requested, AA sent 1920x1080, screen 1280x480
+        val f = VideoFit.compute(1920, 1080, 1920, 720, 1280, 480)
+        assertEquals(1280 to 720, f.surfaceW to f.surfaceH)
+        assertEquals(120f, f.contentTop)
+        assertEquals(480f, f.contentH)
+    }
+
+    @Test
+    fun noCropWhenSizesMatchOrUnknown() {
+        val f = VideoFit.compute(1280, 720, 1280, 720, 1280, 800)
+        assertEquals(1280 to 720, f.surfaceW to f.surfaceH)
+        assertEquals(0f, f.contentLeft)
+        val g = VideoFit.compute(1280, 720, 1920, 1080, 1280, 720)
+        assertEquals(1280f, g.contentW)
     }
 }

@@ -36,18 +36,24 @@ data class DisplayFacts(
     val weakDevice: Boolean = false,
 )
 
-/** Rules measured with tools/pc probe against firmware 2025.10.15 + Android Auto 18.3 (docs/protokoll.md). */
+/** Rules measured with tools/pc against firmware 2025.10.15 + Android Auto 18.3 (docs/protokoll.md). */
 object LayoutRules {
+    /** Frame sizes Android Auto sends. */
+    val standardSizes = listOf(800 to 480, 1280 to 720, 1920 to 1080)
+
     /**
-     * Smallest AA width in dp (= videoWidth * 160 / dpi) at which AA shows the wide split layout
-     * (map + media card side by side). null = threshold not measured yet.
-     * Observed so far: wide layout at 1066 dp (800x480@120) and 1280 dp (1280x720@160).
+     * Frame AA sends for a requested size: the smallest standard size that contains it; AA draws
+     * its UI centered at the requested size. Measured: 800x480, 1024x600->1280x720, 1280x720,
+     * 1280x800->1920x1080, 1920x720->1920x1080, 1920x1080.
+     */
+    fun frameFor(w: Int, h: Int): Pair<Int, Int>? = standardSizes.firstOrNull { it.first >= w && it.second >= h }
+
+    /**
+     * Smallest AA width in dp (= width * 160 / dpi) for the side-rail layout. Observed: rail on the
+     * side at 1024, 1066, 1083 and 1280 dp, rail at the bottom at 853 dp (both split map + media).
+     * Exact threshold between 853 and 1024 dp not measured -> null, no automatic dpi change.
      */
     var wideMinWidthDp: Int? = null
-    /** Largest dp width tested that still showed the narrow single-column layout. null = none seen. */
-    var narrowMaxWidthDp: Int? = null
-    /** Requested sizes the dongle delivered 1:1 in our tests. Others are untested. */
-    val provenSizes = listOf(800 to 480, 1280 to 720)
 
     fun widthDp(videoW: Int, dpi: Int) = videoW * 160 / dpi
 }
@@ -59,12 +65,11 @@ data class Suggestion(val best: VehicleProfile, val alternatives: List<VehiclePr
 
 /**
  * Proposes profiles from the measured display. Pure function: unit-tested, no Android.
- *  - default video size is the largest size proven with the real dongle that the decoder handles;
- *    the app scales it into the screen (aspect kept, margins from the profile)
- *  - an exact-fit size is offered as alternative, marked untested
- *  - dpi keeps the UI as large as the radio's own UI; nudged into the wide AA layout once the
- *    threshold is known ([LayoutRules])
- * Profile.note is a code: auto, exact, default160, aa800, aa720, aa720big, aa1080.
+ *  - best: exactly the usable screen area, so AA's UI is shown 1:1 (the app cuts it out of the
+ *    standard frame, see [VideoFit]); scaled down if the needed frame is too big for the decoder
+ *    or a weak device
+ *  - dpi keeps the UI as large as the radio's own UI
+ * Profile.note is a code: auto, default160, aa800, aa720, aa720big, aa1080.
  */
 object DisplayAdvisor {
     private fun even(v: Int) = v and 1.inv()
@@ -79,15 +84,20 @@ object DisplayAdvisor {
         var capH = if (d.decoderMaxH > 0) d.decoderMaxH else 1080
         if (d.weakDevice) { capW = minOf(capW, 1280); capH = minOf(capH, 720); notes += Note("weak_cap", listOf(1280, 720)) }
         val fps = if (d.weakDevice) 25 else 30
+        // largest frame the device may decode
+        val (maxFw, maxFh) = LayoutRules.standardSizes.filter { it.first <= capW && it.second <= capH }.maxByOrNull { it.first }
+            ?: LayoutRules.standardSizes.first()
 
-        val (vw, vh) = LayoutRules.provenSizes.filter { it.first <= capW && it.second <= capH }.maxByOrNull { it.first }
-            ?: LayoutRules.provenSizes.first()
-        notes += Note("proven_size", listOf(vw, vh))
+        // exact area, shrunk (aspect kept) until its frame fits
+        val scale = minOf(1.0, maxFw.toDouble() / usableW, maxFh.toDouble() / usableH)
+        val vw = even((usableW * scale).toInt())
+        val vh = even((usableH * scale).toInt())
+        val frame = LayoutRules.frameFor(vw, vh) ?: (maxFw to maxFh)
+        notes += Note("frame_size", listOf(frame.first, frame.second, vw, vh))
+        if (scale < 1.0) notes += Note("scaled", listOf(vw, vh))
 
-        // the UI should look as large as on the radio: scale density with the video/screen ratio
-        val shown = minOf(usableW.toDouble() / vw, usableH.toDouble() / vh)
-        val physDpi = (d.densityDpi / shown).toInt().coerceIn(100, 320)
-        var dpi = physDpi
+        // UI as large as on the radio: density scales with the picture
+        var dpi = (d.densityDpi * scale).toInt().coerceIn(100, 320)
         val wide = LayoutRules.wideMinWidthDp
         if (wide != null) {
             val maxDpiForWide = vw * 160 / wide
@@ -97,8 +107,8 @@ object DisplayAdvisor {
             } else if (maxDpiForWide < 100) {
                 notes += Note("too_small_for_wide", listOf(wide))
             }
-        } else {
-            notes += Note("threshold_unknown")
+        } else if (vw * 160 / dpi < 1024) {
+            notes += Note("rail_bottom", listOf(vw * 160 / dpi))
         }
         val m = d.insetLeft + d.insetRight + d.insetTop + d.insetBottom > 0
         val best = VehicleProfile(
@@ -109,21 +119,16 @@ object DisplayAdvisor {
         )
         val alts = LinkedHashMap<String, VehicleProfile>()
         fun alt(w: Int, h: Int, dp: Int, code: String) {
-            if (w > capW || h > capH) return
+            if (w > maxFw || h > maxFh) return
             val p = VehicleProfile("alt-${w}x$h-$dp", "${w}x$h @$dp dpi", w, h, fps, dp,
                 best.marginLeft, best.marginTop, best.marginRight, best.marginBottom, note = code)
             if (p.width != best.width || p.height != best.height || p.dpi != best.dpi) alts.putIfAbsent(p.id, p)
         }
-        // exact fit: sharpest picture, but not proven with the dongle
-        val scale = minOf(1.0, capW.toDouble() / usableW, capH.toDouble() / usableH)
-        val ew = even((usableW * scale).toInt())
-        val eh = even((usableH * scale).toInt())
-        if ((ew to eh) !in LayoutRules.provenSizes) alt(ew, eh, (d.densityDpi * scale).toInt().coerceIn(100, 320), "exact")
         alt(vw, vh, 160, "default160")
         alt(800, 480, 120, "aa800")
         alt(1280, 720, 160, "aa720")
         alt(1280, 720, 200, "aa720big")
-        if (!d.weakDevice) alt(1920, 1080, 240, "aa1080")
+        alt(1920, 1080, 240, "aa1080")
         return Suggestion(best, alts.values.toList(), notes)
     }
 }

@@ -24,6 +24,7 @@ import app.neokit.link.LinkService
 import app.neokit.protocol.DisplayAdvisor
 import app.neokit.protocol.LinkStateMachine.State
 import app.neokit.protocol.Outgoing
+import app.neokit.protocol.VideoFit
 
 /**
  * Main screen: the projected Android Auto picture (SurfaceView, decoded natively) plus a light
@@ -39,7 +40,8 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
     private var detailText: TextView? = null
     private var menuOpen = false
     private var unobserve: (() -> Unit)? = null
-    private var lastVideo = 0 to 0
+    private var lastVideo = listOf(0, 0, 0, 0)
+    private var fit: VideoFit? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -178,28 +180,30 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         overlay.findViewWithTag<View>("back")?.visibility = if (streaming) View.VISIBLE else View.GONE
         overlay.findViewWithTag<View>("retry")?.visibility = if (st == State.NeedPermission) View.VISIBLE else View.GONE
         keepScreenOn(streaming && app.settings.keepScreenOn)
-        val v = DongleState.videoW to DongleState.videoH
+        val v = listOf(DongleState.videoW, DongleState.videoH, DongleState.requestedW, DongleState.requestedH)
         if (v != lastVideo) { lastVideo = v; layoutVideo() }
     }
 
     /** Fit the video (aspect kept) into the screen minus the profile's safe-area margins. */
     private fun layoutVideo() {
         val prof = app.settings.currentProfile()
-        val vw = if (DongleState.videoW > 0) DongleState.videoW else prof?.width ?: 1280
-        val vh = if (DongleState.videoH > 0) DongleState.videoH else prof?.height ?: 720
+        val reqW = if (DongleState.requestedW > 0) DongleState.requestedW else prof?.width ?: 1280
+        val reqH = if (DongleState.requestedH > 0) DongleState.requestedH else prof?.height ?: 720
+        val vw = if (DongleState.videoW > 0) DongleState.videoW else reqW
+        val vh = if (DongleState.videoH > 0) DongleState.videoH else reqH
         val ml = prof?.marginLeft ?: 0; val mt = prof?.marginTop ?: 0
         val mr = prof?.marginRight ?: 0; val mb = prof?.marginBottom ?: 0
         val aw = root.width - ml - mr
         val ah = root.height - mt - mb
         if (aw <= 0 || ah <= 0) return
-        val scale = minOf(aw.toFloat() / vw, ah.toFloat() / vh)
-        val w = (vw * scale).toInt()
-        val h = (vh * scale).toInt()
+        val f = VideoFit.compute(vw, vh, reqW, reqH, aw, ah)
+        fit = f
         val lp = surfaceView.layoutParams as FrameLayout.LayoutParams
-        if (lp.width == w && lp.height == h && videoFrame.paddingLeft == ml && videoFrame.paddingTop == mt) return
+        if (lp.width == f.surfaceW && lp.height == f.surfaceH && videoFrame.paddingLeft == ml && videoFrame.paddingTop == mt) return
         videoFrame.setPadding(ml, mt, mr, mb)
-        lp.width = w
-        lp.height = h
+        // the frame may be larger than the area: its black border lies outside and is clipped
+        lp.width = f.surfaceW
+        lp.height = f.surfaceH
         lp.gravity = Gravity.CENTER
         surfaceView.layoutParams = lp
     }
@@ -222,13 +226,11 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
     private fun onVideoTouch(ev: MotionEvent) {
         val svc = LinkService.instance ?: return
         if (DongleState.state !is State.Streaming) return
-        val w = surfaceView.width.toFloat()
-        val h = surfaceView.height.toFloat()
-        if (w <= 0 || h <= 0) return
+        val f = fit ?: return
         if (app.settings.touchMode == "multi") {
             val n = ev.pointerCount
-            val xs = FloatArray(n) { ev.getX(it) / w }
-            val ys = FloatArray(n) { ev.getY(it) / h }
+            val xs = FloatArray(n) { f.normX(ev.getX(it)) }
+            val ys = FloatArray(n) { f.normY(ev.getY(it)) }
             val ids = IntArray(n) { ev.getPointerId(it) }
             val changed = ev.actionIndex
             val acts = IntArray(n) { Outgoing.MultiAction.MOVE }
@@ -244,7 +246,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> Outgoing.TouchAction.UP
                 else -> return
             }
-            svc.sendAsync(Outgoing.touch(action, ev.getX(0) / w, ev.getY(0) / h))
+            svc.sendAsync(Outgoing.touch(action, f.normX(ev.getX(0)), f.normY(ev.getY(0))))
         }
     }
 

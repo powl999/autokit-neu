@@ -30,6 +30,9 @@ object DongleState {
     @Volatile var decoderLowLatency = false
     @Volatile var videoW = 0
     @Volatile var videoH = 0
+    /** Size NeoKit asked the dongle for (Open); AA draws its UI centered at this size. */
+    @Volatile var requestedW = 0
+    @Volatile var requestedH = 0
     @Volatile var audioSinks = arrayOfNulls<String>(5)
     @Volatile var activeRoles = BooleanArray(5)
     @Volatile var micActive = false

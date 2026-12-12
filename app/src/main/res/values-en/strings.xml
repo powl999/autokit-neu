@@ -189,17 +189,17 @@
     <string name="confirm_defaults">Reset all mappings to defaults?</string>
     <string name="note_portrait">Portrait display: profiles assume landscape.</string>
     <string name="note_weak_cap">Weak device: video capped at %1$d x %2$d.</string>
-    <string name="note_proven_size">Default %1$d x %2$d: tested with the real dongle, scaled to the screen.</string>
     <string name="note_dpi_lowered">DPI lowered from %1$d to %2$d so Android Auto uses the wide layout (from %3$d dp).</string>
     <string name="note_too_small_for_wide">Screen too small for the wide Android Auto layout (from %1$d dp).</string>
-    <string name="note_threshold_unknown">Wide Android Auto layout threshold not measured yet: DPI follows the radio density.</string>
     <string name="pn_auto">automatic</string>
-    <string name="pn_exact">exact fit (untested)</string>
     <string name="pn_default160">Android default density</string>
     <string name="pn_aa800">AA standard 800x480, small UI</string>
     <string name="pn_aa720">AA standard 720p</string>
     <string name="pn_aa720big">AA standard 720p, larger UI</string>
     <string name="pn_aa1080">AA standard 1080p (untested)</string>
+    <string name="note_frame_size">Android Auto sends %1$d x %2$d, NeoKit cuts out the centre %3$d x %4$d (measured).</string>
+    <string name="note_scaled">Reduced to %1$d x %2$d for the decoder/device, scaled up.</string>
+    <string name="note_rail_bottom">Only %1$d dp wide: Android Auto puts the bar at the bottom (measured at 853 dp; side bar from 1024 dp).</string>
     <string-array name="audio_roles">
         <item>Media</item>
         <item>Navigation</item>

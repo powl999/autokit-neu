@@ -299,6 +299,8 @@ class LinkService : Service(), NativeLink.Listener {
     private fun sendInit() {
         val cfg = sessionConfig()
         lastSession = cfg
+        DongleState.requestedW = cfg.width
+        DongleState.requestedH = cfg.height
         val msgs = InitSequence.build(cfg, System.currentTimeMillis())
         msgs.forEach { NativeLink.send(it) }
         Marks.mark(Marks.M.INIT_SENT)
