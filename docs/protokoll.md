@@ -85,7 +85,7 @@ Kein fremder Code wurde übernommen; Fremdprojekte dienten nur als Nachschlagewe
 | 1 / 2 | startRecordAudio / stopRecordAudio (Dongle → Host) | [T] | bestätigt (Assistent-Taste in AA) |
 | 7 / 15 | Mikrofon Radio / Dongle | [N], Dongle meldet 7 zurück | 7 bestätigt (Radio-Mikro wird angefordert); 15 ungetestet |
 | 12 | Keyframe anfordern | [N][T] | **bestätigt**: IDR mit SPS/PPS kommt ~0,5 s später (2× reproduziert) |
-| 16 / 17 | Nacht / Tag (zusammen mit SendFile `/tmp/night_mode`) | [N][T] | gesendet, **keine sichtbare Wirkung** in AA beobachtet (AA blieb dunkel); offen |
+| 16 / 17 | Nacht / Tag (zusammen mit SendFile `/tmp/night_mode`) | [N][T] | bestätigt: AA schaltet laut Handy-Log live um (siehe unten); optisch ist AA ohnehin dunkel |
 | 18, 19, 502, 505 | vom Dongle gesendet, Bedeutung unbekannt (18 kurz nach Videostart, 19 nach Open bei laufender Sitzung) | [T] | offen |
 | 23 | Audio nicht ans Auto übertragen | [N] | vermutet |
 | 24 / 25 | WLAN 2,4 / 5 GHz | [N] | vermutet |
@@ -178,5 +178,5 @@ Gilt für das Tablet über die PC-Brücke (USB → PC → adb → Tablet), nicht
 |---|---|---|
 | Dongle meldet sich bei AA als `manufacturer=AutoBox, model=Universal, headUnitProtocolVersion=1.1, headUnitMake=f1x, headUnitModel=OpenAuto Autoapp` | [T] Handy-Logcat (GH.WIRELESS.SETUP) | bestätigt |
 | AA lehnt Template-Apps ohne Play-Store ab: `CAR.VALIDATOR Package DENIED; failed all other checks [in.melo]` (2× = Melo Screen + Full screen), obwohl laut Paul „Unbekannte Quellen“ an ist; Melos Medien-Teil wird angenommen; Template-Apps aus dem Play Store (Blitzer.de, Wetter) erscheinen | [T] | bestätigt; Ursache (Kopfgerät-Kennung vs. Entwickler-Kopfgerät DHU) **offen** |
-| Tag/Nacht: AA steht auf „car“ und liest den Tag/Nacht-Sensor des Dongles (`night=false`) | [T] | bestätigt → erklärt, warum der Nacht-Befehl der App keine sichtbare Wirkung hatte |
+| Tag/Nacht: AA steht auf „car“ und folgt dem Tag/Nacht-Sensor, den der Dongle meldet. `/tmp/night_mode` beim Start → AA `night=true` bei Sitzungsbeginn; während der Sitzung Datei + Cmd 16/17 → AA schaltet live um (`updateDayNightMode(source=SENSOR)`, < 1 s) | [T] Handy-Log CAR.SENSOR | bestätigt (12.12., je 1×) |
 | Fahrsperre (Listen in Spotify) tritt am Prüfstand nicht auf (12 Wischer) | [T] | bestätigt; wie der Fahrzustand im Auto entsteht: **offen** |
