@@ -44,7 +44,7 @@ object AppCatalog {
                 override fun onPackagesUnavailable(p: Array<out String>, u: UserHandle, r: Boolean) = changed(null)
             }, main)
         }.onFailure { AppLog.w("launcher", "no package callback", it) }
-        loadAsync()
+        // first load is started by the home screen after its first frame (start time)
     }
 
     private fun changed(pkg: String?) {
@@ -56,12 +56,17 @@ object AppCatalog {
     /** Called on the main thread after each (re)load. Returns the remover. */
     fun observe(l: () -> Unit): () -> Unit { listeners += l; return { listeners -= l } }
 
+    /** First load, once. */
+    fun warmUp() { if (cache == null && !loading) loadAsync() }
+    @Volatile private var loading = false
+
     fun loadAsync() {
+        loading = true
         io.execute {
             val t = System.nanoTime()
             val list = query(appCtx)
             AppLog.d("launcher", "app list ${list.size} in ${(System.nanoTime() - t) / 1_000_000} ms")
-            main.post { cache = list; listeners.toList().forEach { it() } }
+            main.post { cache = list; loading = false; listeners.toList().forEach { it() } }
         }
     }
 

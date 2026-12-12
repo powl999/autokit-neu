@@ -126,7 +126,7 @@ class DigitalGauge : GaugeDesign {
         number.textSize = size; ghost.textSize = size
         val base = h * 0.52f
         // unlit "888" behind the number, as on a segment display
-        ghost.color = if (s.night) 0x14FFFFFF else 0x12000000
+        ghost.color = if (s.night) 0x0CFFFFFF else 0x0A000000
         c.drawText("888", cx, base, ghost)
         number.color = if (s.speed < 0) s.palette.textDim else s.palette.text
         if (s.level == Glass.Level.FULL && s.speed >= 0) number.setShadowLayer(14 * dp, 0f, 0f, s.hue[0]) else number.clearShadowLayer()

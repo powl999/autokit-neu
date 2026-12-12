@@ -150,3 +150,22 @@ Am Radio zu testen: Wischen/Kantenzone bei laufendem AA (Bild/Ton laufen weiter?
 DSP-Probe (welche Stufe), Rück-Leiste (Overlay-Recht nötig), Tacho-Designs bei Fahrt, Symbol-Optik, App
 installieren/deinstallieren während die Seite offen ist, Lenkradtaste mit Aktion „Nächste Startseite“ belegen.
 DSP-Stufe: noch keine gewählt; erwartet Stufe 3 (API 28, fremde System-App).
+
+### Nachtrag: Test am K30-Tablet (12.12., 21:06–21:14, Android 15, 1280×800, ohne Dongle)
+- **Startzeit** (`am start -W`, Kaltstart, Mittel aus 4–6 Läufen): alte Version 0.6.0 ≈ 1261 ms; Phase 9 erst
+  ≈ 1353 ms (schlechter) → App-Liste lädt jetzt erst 300 ms nach dem ersten Frame → ≈ 1268 ms (gleich wie vorher).
+  Diagnose: „Startbildschirm gezeichnet 1082 ms nach Prozessstart“.
+- **Seitenwechsel** über die Leiste: 9 Wechsel, 6,2 % ruckelige Bilder, schlechtester 66 ms (erster Aufbau einer
+  Seite), sonst Ø 17–20 ms. Am Radio (51,6 Hz, schwächere CPU) neu messen.
+- **AA-Fläche:** Profil 1280×800 = Fenster = Display, nichts verkleinert. Mit AA-Bild nicht getestet (kein Dongle).
+- **App-Liste:** Symbole einheitlich, Favoriten per Langdruck, „Einen Platz nach vorne“ funktioniert und wird
+  gespeichert. Ausblenden/Wieder-Einblenden und Live-(De-)Installation am Gerät **nicht** getestet.
+- **Tacho:** Analog/Digital/Minimal per Langdruck, gespeichert. Mit GPS-Fix nicht getestet (drinnen kein Fix).
+- **DSP-Probe** (Ersatz-App „Clock“, das Tablet hat keine DSP-App): Stufe 1 → `SecurityException: Permission
+  Denial` (allowEmbedded=false), Stufe 2 → kein Freiform, **Stufe 3 gewählt**; Rück-Lasche erscheint rechts,
+  Tipp → NeoKit auf der Klang-Seite, Lasche weg. Auf dem Tablet ist dadurch „Clock“ als DSP-App eingetragen.
+- **Lautstärke:** Paul: auf dem Radio geht die Lautstärke nur mit „Systemeinstellungen ändern“. Neu: Berechtigung
+  `WRITE_SETTINGS`, Abfrage beim Start (nach den Laufzeit-Berechtigungen, einmal pro Start), Hinweis in der
+  Lautstärke-Karte, Zeile + Knopf in Einstellungen › Start. Tablet: Dialog → Systemseite → erlaubt; Regler
+  setzt STREAM_MUSIC (8→13→7 gemessen). Am Radio ungetestet.
+- Nicht getestet: Kantenzone/Griff über laufendem AA, Lenkradtasten-Seitenwechsel, alles mit Dongle.

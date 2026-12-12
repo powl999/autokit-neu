@@ -255,7 +255,7 @@
     <string name="btn_home_choice">Startbildschirm wählen</string>
     <string name="sec_favourites">Favoriten</string>
     <string name="sec_all_apps">Alle Apps</string>
-    <string name="fav_hint">App lange drücken, um sie zu den Favoriten hinzuzufügen oder zu entfernen.</string>
+    <string name="fav_hint">App lange drücken: Favorit an/aus, Favoriten sortieren, ausblenden.</string>
     <string name="fav_add">„%1$s“ zu den Favoriten hinzufügen?</string>
     <string name="fav_remove">„%1$s“ aus den Favoriten entfernen?</string>
     <string name="gps_allow">GPS erlauben</string>
@@ -330,4 +330,9 @@
     <string name="hint_gauge">Auch per Langdruck auf den Tacho umschaltbar.</string>
     <string name="sec_launcher_stats">Startbildschirm</string>
     <string name="hint_pages_aa">Über dem laufenden Bild: Griff links antippen = Menü, vom Griff wegziehen = nächste Seite. Lenkradtaste: Aktion „Nächste Startseite“.</string>
+    <string name="write_settings_title">Lautstärke freigeben</string>
+    <string name="write_settings_text">Damit NeoKit die Lautstärke ändern kann, braucht es die Berechtigung „Systemeinstellungen ändern“. Im nächsten Fenster NeoKit erlauben.</string>
+    <string name="write_settings_open">Freigeben</string>
+    <string name="write_settings_hint">Lautstärke gesperrt: hier tippen und „Systemeinstellungen ändern“ erlauben.</string>
+    <string name="write_settings_row">Systemeinstellungen ändern (Lautstärke)</string>
 </resources>

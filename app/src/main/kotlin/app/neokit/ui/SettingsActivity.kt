@@ -184,6 +184,9 @@ class SettingsActivity : BaseActivity() {
             st.launcherMode = on
             setLauncher(on)
         }
+        val writeOk = SystemWrite.granted(this)
+        ui.row(c, getString(R.string.write_settings_row), ui.yes(writeOk))
+        if (!writeOk) ui.button(c, getString(R.string.write_settings_open)) { SystemWrite.open(this) }
         val overlayOk = Build.VERSION.SDK_INT < 23 || SysSettings.canDrawOverlays(this)
         ui.row(c, getString(R.string.overlay_permission), ui.yes(overlayOk))
         if (!overlayOk) ui.button(c, getString(R.string.btn_overlay)) {

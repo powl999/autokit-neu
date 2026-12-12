@@ -147,7 +147,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
     private fun designKey(): String {
         val s = app.settings
         return listOf(Night.isNight, Glass.level(this), s.accent, s.wallpaperUri, s.moveBlobs, s.glassIcons, s.language,
-            s.gaugeDesign, s.dspPackage, s.hiddenApps, s.favouriteApps, EmbedProbe.summary(), GpsMeter.hasPermission(this)).joinToString()
+            s.gaugeDesign, s.dspPackage, s.hiddenApps, s.favouriteApps, EmbedProbe.summary(), GpsMeter.hasPermission(this), SystemWrite.granted(this)).joinToString()
     }
     private var builtKey = ""
 
@@ -172,6 +172,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1) SystemWrite.request(this)
         if (requestCode == 2 && GpsMeter.hasPermission(this)) { GpsMeter.start(this); rebuildLauncher() }
     }
 
@@ -184,6 +185,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         LinkService.start(this, "activity")
         askPermissions()
         appsObs = AppCatalog.observe { rebuildPage(Pages.APPS) }   // list loaded or app (un)installed
+        root.postDelayed({ AppCatalog.warmUp() }, 300)
         root.post { if (LauncherStats.homeDrawnMs < 0) LauncherStats.homeDrawnMs = android.os.SystemClock.elapsedRealtime() - Marks.get(Marks.M.PROCESS_START) }
     }
 
@@ -246,6 +248,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) need += Manifest.permission.RECORD_AUDIO
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) need += Manifest.permission.POST_NOTIFICATIONS
         if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 1)
+        else SystemWrite.request(this)   // after the runtime permissions, not on top of them
     }
 
     /** First start: measure the display and store the suggested profile (the "Erkennen" logic). */

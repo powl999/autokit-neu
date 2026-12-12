@@ -254,7 +254,7 @@
     <string name="btn_home_choice">Choose home screen</string>
     <string name="sec_favourites">Favourites</string>
     <string name="sec_all_apps">All apps</string>
-    <string name="fav_hint">Long-press an app to add it to the favourites or remove it.</string>
+    <string name="fav_hint">Long-press an app: favourite on/off, reorder favourites, hide.</string>
     <string name="fav_add">Add „%1$s“ to the favourites?</string>
     <string name="fav_remove">Remove „%1$s“ from the favourites?</string>
     <string name="gps_allow">Allow GPS</string>
@@ -329,4 +329,9 @@
     <string name="hint_gauge">Long press on the speedometer also switches.</string>
     <string name="sec_launcher_stats">Home screen</string>
     <string name="hint_pages_aa">Over the live picture: tap the left handle = menu, drag away from it = next page. Steering key: action \"Next home page\".</string>
+    <string name="write_settings_title">Allow volume control</string>
+    <string name="write_settings_text">To change the volume NeoKit needs the permission \"Modify system settings\". Allow NeoKit in the next screen.</string>
+    <string name="write_settings_open">Allow</string>
+    <string name="write_settings_hint">Volume locked: tap here and allow \"Modify system settings\".</string>
+    <string name="write_settings_row">Modify system settings (volume)</string>
 </resources>

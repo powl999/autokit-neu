@@ -283,6 +283,13 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
     fun selectDock(i: Int, animate: Boolean) { dock?.select(i, animate) }
 
     // ---------------------------------------------------------------- Sound
+    /** Volume change; without "modify system settings" some radios refuse it: then ask for it. */
+    private fun setVolume(am: AudioManager, v: Int) {
+        try { am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) }
+        catch (e: SecurityException) { app.neokit.core.AppLog.w("launcher", "volume refused", e); SystemWrite.request(act) }
+        if (!SystemWrite.granted(act)) SystemWrite.request(act)
+    }
+
     private class VolumeBar(val bar: SeekBar, val label: TextView, val am: AudioManager) {
         var dragging = false
         fun sync() {
@@ -303,11 +310,14 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
         vol.addView(label, LinearLayout.LayoutParams(-1, -2))
         val vb = VolumeBar(SeekBar(act).apply { max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC); minimumHeight = ui.dp(40) }, label, am)
         vb.bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar, pr: Int, fromUser: Boolean) { label.text = pr.toString(); if (fromUser) am.setStreamVolume(AudioManager.STREAM_MUSIC, pr, 0) }
+            override fun onProgressChanged(s: SeekBar, pr: Int, fromUser: Boolean) { label.text = pr.toString(); if (fromUser) setVolume(am, pr) }
             override fun onStartTrackingTouch(s: SeekBar) { vb.dragging = true }
             override fun onStopTrackingTouch(s: SeekBar) { vb.dragging = false }
         })
         vol.addView(vb.bar, LinearLayout.LayoutParams(-1, ui.dp(40)))
+        if (!SystemWrite.granted(act)) vol.addView(ui.text(act.getString(R.string.write_settings_hint), 13f, dim = true).apply {
+            setOnClickListener { SystemWrite.request(act) }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(6) })
         volumeBars += vb
         vb.sync()
 
@@ -400,6 +410,7 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
     fun apps(): View = shell(Hue.apps) { col ->
         val all = AppCatalog.cached()
         if (all == null) {
+            AppCatalog.warmUp()
             col.addView(ui.text(act.getString(R.string.apps_loading), 16f, dim = true))
             return@shell
         }
