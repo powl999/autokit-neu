@@ -16,8 +16,11 @@ import app.neokit.audio.MicTest
 import app.neokit.core.AppLog
 import app.neokit.core.AppCatalog
 import app.neokit.core.IconPack
+import app.neokit.core.ObdManager
 import app.neokit.logic.AppLists
 import app.neokit.core.DeviceInfo
+import app.neokit.core.WeatherCache
+import app.neokit.core.BridgeService
 import app.neokit.link.DongleState
 import app.neokit.link.LinkService
 
@@ -169,7 +172,7 @@ class SettingsActivity : BaseActivity() {
             ui.button(c, getString(R.string.btn_embed_test)) { EmbedProbe.run(this, dsp) { rerender() } }
         }
         ui.choice(c, getString(R.string.set_gauge), GaugeDesigns.ids.map {
-            it to getString(when (it) { "digital" -> R.string.gauge_digital; "minimal" -> R.string.gauge_minimal; else -> R.string.gauge_analog })
+            it to when (it) { "digital" -> getString(R.string.gauge_digital); "minimal" -> getString(R.string.gauge_minimal); "rpm" -> tr("Drehzahl (OBD2)", "Rev counter (OBD2)"); else -> getString(R.string.gauge_analog) }
         }, st.gaugeDesign) { st.gaugeDesign = it }
         c.addView(ui.text(getString(R.string.hint_gauge), 14f, dim = true))
         val hidden = AppLists.parse(st.hiddenApps)
@@ -180,6 +183,50 @@ class SettingsActivity : BaseActivity() {
         }
         if (hidden.isNotEmpty()) c.addView(ui.text(getString(R.string.hidden_hint), 14f, dim = true))
         c.addView(ui.text(getString(R.string.hint_pages_aa), 14f, dim = true))
+
+        // Phase 10: dimming by the sun
+        c = ui.card(col, tr("Helligkeit nach Sonnenstand", "Brightness by the sun"))
+        ui.switch(c, tr("Automatisch dimmen", "Dim automatically"), st.autoDim,
+            tr("Tag/Nacht-Quelle „Automatisch“ nutzt ohne Lichtsensor den Sonnenstand (GPS, sonst letzte Position, sonst feste Zeiten).",
+                "Day/night source \"Automatic\" uses the sun without a light sensor.")) { st.autoDim = it; Night.evaluate() }
+        ui.slider(c, tr("Helligkeit Tag", "Brightness day"), 10, 100, st.dimDayPct, ::pct) { st.dimDayPct = it; Night.evaluate() }
+        ui.slider(c, tr("Helligkeit Nacht", "Brightness night"), 5, 100, st.dimNightPct, ::pct) { st.dimNightPct = it; Night.evaluate() }
+        ui.slider(c, tr("Versatz (Minuten)", "Offset (minutes)"), -60, 60, st.dimOffsetMin, { "$it min" }) { st.dimOffsetMin = it; Night.evaluate() }
+        ui.row(c, tr("Steuerung", "Control"), AutoDim.summary())
+        c.addView(ui.text(tr("Mond/Sonne oben rechts tippen: Tag/Nacht umschalten bis zum nächsten Sonnen-Wechsel.",
+            "Tap moon/sun top right: switch until the next sun change."), 14f, dim = true))
+
+        // Phase 10: OBD2
+        c = ui.card(col, "OBD2 (ELM327)")
+        ui.switch(c, tr("OBD2 verwenden", "Use OBD2"), st.obdEnabled) { st.obdEnabled = it; if (it) ObdManager.start() else ObdManager.stop(); rerender() }
+        ui.choice(c, tr("Verbindung", "Connection"), listOf("mock" to tr("Simulator (ohne Adapter)", "Simulator"), "bt" to "Bluetooth", "wifi" to "WLAN"), st.obdTransport) {
+            st.obdTransport = it
+            if (it == "bt" && !ObdManager.hasBtPermission(this) && Build.VERSION.SDK_INT >= 31) requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 31)
+            if (st.obdEnabled) ObdManager.start(); rerender()
+        }
+        if (st.obdTransport == "bt") {
+            val bonded = runCatching {
+                @Suppress("MissingPermission")
+                getSystemService(android.bluetooth.BluetoothManager::class.java).adapter.bondedDevices.map { it.address to "${it.name} (${it.address})" }
+            }.getOrDefault(emptyList())
+            ui.choice(c, tr("Adapter (in Android gekoppelt)", "Adapter (paired in Android)"), listOf("" to "—") + bonded, st.obdAddress) {
+                st.obdAddress = it; if (st.obdEnabled) ObdManager.start()
+            }
+            ui.button(c, tr("Bluetooth-Einstellungen öffnen", "Open Bluetooth settings")) { startActivity(Intent(SysSettings.ACTION_BLUETOOTH_SETTINGS)) }
+        }
+        if (st.obdTransport == "wifi") {
+            val r = ui.row(c, tr("Adresse", "Address"), st.obdAddress.ifEmpty { "192.168.0.10:35000" })
+            (r.parent as android.view.View).setOnClickListener { ui.ask("host:port", st.obdAddress.ifEmpty { "192.168.0.10:35000" }) { v -> st.obdAddress = v; r.text = v; if (st.obdEnabled) ObdManager.start() } }
+        }
+        ui.choice(c, tr("Kraftstoff", "Fuel"), listOf("petrol" to tr("Benzin", "Petrol"), "diesel" to "Diesel"), if (st.fuelDiesel) "diesel" else "petrol") { st.fuelDiesel = it == "diesel" }
+        ui.slider(c, tr("Hubraum", "Displacement"), 8, 40, (st.engineLitres * 10).toInt(), { "%.1f l".format(it / 10f) }) { st.engineLitres = it / 10f }
+        c.addView(ui.text(tr("Nur lesend: NeoKit schreibt nichts ins Fahrzeug. Einzige Ausnahme: Fehlercodes löschen nach doppelter Bestätigung.",
+            "Read only. The only exception: clearing trouble codes after double confirmation."), 14f, dim = true))
+
+        // Phase 10/11: weather
+        c = ui.card(col, tr("Wetter", "Weather"))
+        ui.switch(c, tr("Direkt abrufen, wenn das Radio Internet hat", "Fetch directly when the radio has internet"), st.weatherDirect) { st.weatherDirect = it }
+        ui.row(c, tr("Internet am Radio", "Internet on the radio"), ui.yes(WeatherCache.hasInternet(this)))
 
         // Start
         c = ui.card(col, getString(R.string.sec_start))

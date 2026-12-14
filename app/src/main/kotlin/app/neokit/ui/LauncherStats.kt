@@ -58,5 +58,10 @@ object LauncherStats {
         "Startbildschirm gezeichnet" to if (homeDrawnMs < 0) "—" else "$homeDrawnMs ms nach Prozessstart",
         "AA-Fläche" to areaText,
         "DSP-Einbettung" to EmbedProbe.summary(),
+        "Helligkeit" to AutoDim.summary() + " · Nacht-Anteil %.2f (%s)".format(Night.nightness, Night.activeSource),
+        "Fahrdaten" to "%.1f Werte/s aus %s".format(app.neokit.core.DriveData.sampleRateHz, app.neokit.core.DriveData.source),
+        "OBD2" to "${app.neokit.core.ObdManager.state}" + (app.neokit.core.ObdManager.session()?.let { " · %.1f Abfragen/s · ${it.supported.size} Werte".format(it.queriesPerSecond) } ?: ""),
+        "Wetter" to (app.neokit.core.WeatherCache.weather?.let { "vor ${(System.currentTimeMillis() - it.at) / 60000} min über ${app.neokit.core.WeatherCache.via}" } ?: "keine Daten") +
+            app.neokit.core.WeatherCache.lastError.let { if (it.isEmpty()) "" else " · $it" },
     )
 }

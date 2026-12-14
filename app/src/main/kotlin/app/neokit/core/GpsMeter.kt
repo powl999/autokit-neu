@@ -34,6 +34,16 @@ object GpsMeter {
     private var lastFreshAt = 0L
     private val main = Handler(Looper.getMainLooper())
     private lateinit var ctx: Context
+    private val gpsThread = android.os.HandlerThread("neokit-gps").apply { start() }
+    private var lastPosSavedAt = 0L
+    /** Last position (rounded to ~1 km) for the sun calculation; survives restarts via the settings. */
+    @Volatile var lastLat: Double? = null; private set
+    @Volatile var lastLon: Double? = null; private set
+
+    fun restorePosition(stored: String) {
+        val p = stored.split(',')
+        if (p.size == 2) { lastLat = p[0].toDoubleOrNull(); lastLon = p[1].toDoubleOrNull() }
+    }
 
     fun hasPermission(c: Context) = c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
@@ -46,7 +56,8 @@ object GpsMeter {
         if (!lm.allProviders.contains(LocationManager.GPS_PROVIDER)) return false
         ctx = c.applicationContext
         try {
-            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, listener)
+            // fixes arrive on a background thread (trip and timer work stays off the UI thread)
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, listener, gpsThread.looper)
             lm.registerGnssStatusCallback(gnss)
         } catch (e: Exception) {
             AppLog.w("gps", "cannot start", e)
@@ -88,8 +99,10 @@ object GpsMeter {
         override fun onLocationChanged(l: Location) {
             if (!l.provider.equals(LocationManager.GPS_PROVIDER)) return
             val now = SystemClock.elapsedRealtime()
+            var step: Double? = null
             if (lastFix != null && lastFix!!.elapsedRealtimeNanos < l.elapsedRealtimeNanos) {
                 val d = l.distanceTo(lastFix!!)
+                step = d.toDouble()
                 if (d in 1f..200f) { tripKm += d / 1000.0; tripMs += (l.elapsedRealtimeNanos - lastFix!!.elapsedRealtimeNanos) / 1_000_000 }
             }
             lastFix = l
@@ -99,6 +112,12 @@ object GpsMeter {
             altitudeM = if (l.hasAltitude()) l.altitude.toFloat() else Float.NaN
             accuracyM = if (l.hasAccuracy()) l.accuracy else -1f
             if (speedKmh > maxKmh) maxKmh = speedKmh.toInt()
+            DriveData.gps(if (l.hasSpeed()) l.speed * 3.6f else 0f, step, accuracyM)
+            lastLat = Math.round(l.latitude * 100) / 100.0; lastLon = Math.round(l.longitude * 100) / 100.0
+            if (now - lastPosSavedAt > 600_000) {
+                lastPosSavedAt = now
+                (ctx as? app.neokit.NeoKitApp ?: ctx.applicationContext as app.neokit.NeoKitApp).settings.lastPosition = "$lastLat,$lastLon"
+            }
         }
 
         @Deprecated("Deprecated in Java") override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}

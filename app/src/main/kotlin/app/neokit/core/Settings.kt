@@ -49,6 +49,29 @@ class Settings(ctx: Context) {
     var hiddenApps by str("")
     /** Speedometer design: analog, digital, minimal (GaugeDesigns). */
     var gaugeDesign by str("analog")
+    // Phase 10: dimming by the sun
+    /** Screen brightness follows day/night (system brightness if allowed, else only the app window). */
+    var autoDim by bool(true)
+    var dimDayPct by int(100)
+    var dimNightPct by int(35)
+    /** Moves sunrise/sunset events (minutes, + = later). */
+    var dimOffsetMin by int(0)
+    /** Last known position, rounded to ~1 km ("lat,lon"); used without a current fix. */
+    var lastPosition by str("")
+    // Phase 10: OBD2 (ELM327)
+    var obdEnabled by bool(false)
+    /** mock | bt | wifi */
+    var obdTransport by str("mock")
+    /** BT MAC address or "host:port" for WLAN adapters. */
+    var obdAddress by str("")
+    var fuelDiesel by bool(false)
+    var engineLitres by float(1.4f)
+    /** Average consumption for the range estimate (l/100 km) when OBD gives none. */
+    var consumptionL100 by float(7.0f)
+    /** Safety note for the acceleration timer was shown at least once. */
+    var accelWarned by bool(false)
+    /** Weather straight from the internet when the radio has a connection. */
+    var weatherDirect by bool(true)
     var autostart by bool(true)
     var syncNightToPhone by bool(true)
     // Design

@@ -341,4 +341,5 @@
     <string name="menu_colour">Farbe wählen</string>
     <string name="colour_auto">Automatisch (aus dem Original-Symbol)</string>
     <string-array name="pigment_names"><item>Rosa</item><item>Orange</item><item>Gelb</item><item>Grün</item><item>Türkis</item><item>Himmelblau</item><item>Indigo</item><item>Violett</item><item>Magenta</item><item>Sepia</item><item>Grau</item></string-array>
+    <string name="page_widgets">Widgets</string>
 </resources>

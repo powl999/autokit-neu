@@ -72,7 +72,7 @@ class LauncherLogicTest {
     @Test
     fun pageStepWraps() {
         assertEquals(Pages.SOUND, Pages.step(Pages.AUTO, 1))
-        assertEquals(Pages.DASH, Pages.step(Pages.AUTO, -1))
-        assertEquals(Pages.AUTO, Pages.step(Pages.DASH, 1))
+        assertEquals(Pages.WIDGETS, Pages.step(Pages.AUTO, -1))
+        assertEquals(Pages.AUTO, Pages.step(Pages.WIDGETS, 1))
     }
 }

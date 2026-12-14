@@ -95,3 +95,20 @@ Offene Punkte aus dem Auftrag, selbst entschieden. Jede Entscheidung mit Grund; 
   Papierkörnung), Farbe aus dem Original-Symbol oder pro App per Langdruck › „Farbe wählen“ (11 Pigmente).
   Test-Pack am Tablet: Arcticons 15.4.7 von F-Droid (Open Source, Entwickler-Signatur geprüft, minSdk 21 →
   läuft auch am Radio mit API 28).
+
+## Phase 10 – Fahrerassistenz-Seiten (14.12.2026)
+- **Sonnenstand**: eigene Umsetzung der NOAA-Näherung (Auf-/Untergang bei Zenit 90,833°, bürgerliche Dämmerung 96°), zwei Iterationen. Geprüft gegen timeanddate.com für Berlin (21.06./21.12.2026), Abweichung ≤ 2 min. Position: GPS-Fix, sonst letzte gespeicherte Position (auf 0,01° gerundet, alle 10 min gesichert), sonst feste Uhrzeiten (Tag ab 7:00, Nacht ab 19:00, 30 min Übergang).
+- **Übergang**: „Nacht-Anteil“ 0…1 mit Smoothstep durch die bürgerliche Dämmerung; Thema schaltet bei 0,5, Helligkeit folgt stufenlos (Schritte alle 250 ms). Versatz verschiebt beide Zeiten.
+- **Helligkeit**: Systemhelligkeit nur mit WRITE_SETTINGS **und** wenn die ROM sie nicht selbst regelt (adaptive Helligkeit aus, Schreibtest mit Rücklesen nach 2 s). Sonst Fallback: nur das NeoKit-Fenster wird gedimmt. Auf dem K30 (adaptive Helligkeit an) greift der Fallback.
+- **Manuelles Umschalten** (Mond/Sonne oben rechts) gilt bis zum nächsten Sonnen-Wechsel.
+- **Trip-Rechner**: Tempo aus OBD2 bevorzugt (wenn < 3 s alt), sonst GPS. Gegen Phantom-km: GPS zählt erst ab 3 km/h und Genauigkeit ≤ 30 m, Sprünge > Tempo·Zeit·1,5 + 5 m werden verworfen, Lücken > 5 s nicht überbrückt. Speichern atomar alle 5 s.
+- **Reichweite**: Tankinhalt (eingetragen) minus Strecke seit Eintrag × Verbrauch (OBD-Mittel, sonst eingestellter Wert); immer als „Schätzung“ beschriftet.
+- **Beschleunigung**: Start = Losrollen (aus den ersten zwei Messwerten zurückgerechnet, nicht vor den letzten Stillstand-Wert); Ziel linear interpoliert. Abbruch bei Tempoverlust > 8 km/h, Lücke > 2,5 s oder > 60 s. Bedienung nur im Stand; Sicherheitshinweis beim ersten Öffnen und bei jedem Start.
+- **OBD2 nur lesend**: erlaubt sind nur AT-Befehle und die Modi 01/03/04/07 (Liste im Code, alles andere wird verweigert). Modus 04 (Fehler löschen) nur nach doppelter Bestätigung **und im Stand**. Keine Codierung.
+- **Verbrauch**: PID 5E wenn vorhanden; sonst Benzin über Luftmasse (MAF/14,7/745 g/l) oder Saugrohrdruck (Liefergrad 0,85); Diesel ohne 5E → keine Schätzung.
+- **Polling**: schnelle Werte jede Runde, langsame jede 10. Runde. Runde ≥ 250 ms solange OBD-Werte sichtbar sind, sonst ≥ 1 s. 3 Zeitüberschreitungen → neu verbinden (Wartezeit 1…30 s); beim Beenden `ATLP`.
+- **Simulator**: Simulator-Werte zählen nie in Trips; der Timer darf sie nutzen, Ergebnisse heißen „Simulator“ und zählen nicht als Bestwert.
+- **Widgets**: eigenes Raster 6×3 statt Android-AppWidgets (keine Host-Rechte nötig). Mini-Player über Media-Sessions (braucht „Zugriff auf Benachrichtigungen“; NeoKit liest keine Benachrichtigungen). Aktualisierung 1×/s nur bei sichtbarer Seite.
+- **Wetter**: Widgets lesen nur den Cache (weather.json). Quelle Handy-Brücke (Phase 11) oder – falls das Radio selbst Internet hat (validiertes Netz) – direkt Open-Meteo, höchstens alle 30 min, Position auf 0,01° gerundet.
+- **Texte**: neue Texte über `tr(de, en)` im Code statt strings.xml (weniger Doppelpflege).
+- **Commit**: 10a–10e wurden verzahnt entwickelt (gemeinsame Dateien); daher ein Commit für Phase 10 statt fünf, die einzeln nicht bauen würden.

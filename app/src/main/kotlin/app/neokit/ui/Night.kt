@@ -31,6 +31,10 @@ object Night {
     private var lux = -1f
     private var pendingSensorNight: Boolean? = null
     private var manualOverride: Boolean? = null
+    private val sunOverride = app.neokit.logic.NightOverride()
+    /** 0 = day … 1 = night; smooth through twilight with the "sun" source, else 0 or 1. */
+    @Volatile var nightness = 0f
+        private set
 
     fun init(c: Context, s: Settings) {
         ctx = c.applicationContext
@@ -50,24 +54,31 @@ object Night {
 
     /** Key action: flip until the next automatic change. */
     fun toggleManual() {
+        if (activeSource == "sun" || (activeSource == "manual" && sunOverride.active)) {
+            // holds until the sun-based value flips the next time
+            sunOverride.set(!isNight, app.neokit.logic.Dimmer.isNight(sunNightness()))
+            evaluate(); return
+        }
         manualOverride = !isNight
         set(manualOverride!!, "manual")
     }
 
     fun evaluate() {
         main.removeCallbacks(timeTick)
+        main.removeCallbacks(sunTick)
         when (settings.themeMode) {
             "day" -> { stopSensor(); set(false, "fixed") }
             "night" -> { stopSensor(); set(true, "fixed") }
             else -> {
                 manualOverride?.let { set(it, "manual"); return }
                 val src = when (settings.nightSource) {
-                    "auto" -> if (hasLightSensor()) "sensor" else "time"
+                    "auto" -> if (hasLightSensor()) "sensor" else "sun"
                     else -> settings.nightSource
                 }
                 activeSource = src
                 when (src) {
                     "system" -> { stopSensor(); set(systemNight(), src) }
+                    "sun" -> { stopSensor(); bySun() }
                     "sensor" -> if (hasLightSensor()) startSensor() else { activeSource = "time"; byTime() }
                     else -> { stopSensor(); byTime() }
                 }
@@ -93,6 +104,22 @@ object Night {
     }
 
     private val timeTick = Runnable { manualOverride = null; evaluate() }
+
+    private fun sunNightness(): Float = app.neokit.logic.Dimmer(settings.dimOffsetMin).nightness(System.currentTimeMillis(),
+        app.neokit.core.GpsMeter.lastLat, app.neokit.core.GpsMeter.lastLon, java.time.ZoneId.systemDefault(),
+        settings.dayStartMin, settings.nightStartMin)
+
+    /** Sun position (fixed times without any position); checked every 30 s in twilight, else every 2 min. */
+    private fun bySun() {
+        val f = sunNightness()
+        val eff = sunOverride.apply(app.neokit.logic.Dimmer.isNight(f))
+        nightness = if (sunOverride.active) (if (eff) 1f else 0f) else f
+        set(eff, if (sunOverride.active) "manual" else "sun")
+        AutoDim.apply(nightness)
+        main.postDelayed(sunTick, if (f > 0f && f < 1f) 30_000 else 120_000)
+    }
+
+    private val sunTick = Runnable { evaluate() }
 
     private val sensorListener = object : SensorEventListener {
         override fun onSensorChanged(e: SensorEvent) {
@@ -130,6 +157,7 @@ object Night {
 
     private fun set(night: Boolean, source: String) {
         activeSource = source
+        if (source != "sun" && !sunOverride.active) { nightness = if (night) 1f else 0f; AutoDim.apply(nightness) }
         if (night == isNight) return
         isNight = night
         AppLog.i("night", "night=$night via $source")

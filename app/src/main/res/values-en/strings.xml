@@ -340,4 +340,5 @@
     <string name="menu_colour">Choose colour</string>
     <string name="colour_auto">Automatic (from the original icon)</string>
     <string-array name="pigment_names"><item>Rose</item><item>Orange</item><item>Yellow</item><item>Green</item><item>Teal</item><item>Sky blue</item><item>Indigo</item><item>Violet</item><item>Magenta</item><item>Sepia</item><item>Grey</item></string-array>
+    <string name="page_widgets">Widgets</string>
 </resources>

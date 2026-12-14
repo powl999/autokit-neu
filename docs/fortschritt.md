@@ -172,3 +172,27 @@ DSP-Stufe: noch keine gewählt; erwartet Stufe 3 (API 28, fremde System-App).
 - **Icon-Pack + Aquarell** (21:15–21:22, Tablet): Arcticons installiert und gewählt (50 978 Zuordnungen geladen),
   alle Apps im Pack-Stil, Aquarell-Flecken in Eigenfarbe, Farbwahl pro App gespeichert und zurücksetzbar,
   Scroll-Position bleibt beim Neuaufbau. Am Radio ungetestet (dort muss das Pack erst installiert werden).
+
+## Phase 10 – Sonne, Trip, Messung, OBD2, Widgets (14.12.2026)
+
+| Teil | Stand | Getestet |
+|---|---|---|
+| 10a Dimmen nach Sonnenstand | fertig | Unit-Tests (Berlin ±2 min, Polarnacht, Rampe, Uhr-Fallback, Override). K30: Probe erkennt adaptive Helligkeit → App-Fenster-Dimmen 34 % nachts, Quelle „fixed“ (kein GPS-Fix am Tablet). Systemhelligkeit-Weg **ungetestet**. |
+| 10b Trip-Rechner | fertig | Unit-Tests (Rauschen, Sprünge, Lücken, Speichern/Laden). K30: Ansicht, Reset per langem Druck mit Bestätigung. **Echte Fahrt ungetestet.** |
+| 10c Beschleunigung | fertig | Unit-Tests (Interpolation, Abbruch). K30 mit OBD-Simulator: Hinweis beim Öffnen und beim Start, Bedienung gesperrt während Fahrt, 0–100 = 22,55 s (rechnerisch 22,6 s), Kurve, Ergebnisliste. **GPS-Messung und echte Fahrt ungetestet.** |
+| 10d OBD2 (ELM327) | fertig | Unit-Tests gegen Mock (Init, Support-Masken, DTC inkl. Mehrfach-Frames, Neuverbindung, Zündung aus, Schreibbefehl verweigert). K30: Simulator (9 Werte) und **WLAN-Transport gegen einen PC-Emulator** (`tools/elm_emu.py` über `adb reverse`): 8 Werte, 16,7 Abfragen/s, Fehlercodes lesen (P0171/P0420 mit Klartext), Löschen mit doppelter Bestätigung, Löschsperre während der Fahrt. **Bluetooth-Transport und echter Adapter/echtes Auto: ungetestet.** |
+| 10e Widget-Seite | fertig | K30: Raster, Bearbeiten (verschieben, Größe, entfernen, hinzufügen), Layout bleibt nach Neustart. Uhr, Mini-Tacho, Mini-Trip, OBD-Kachel laufen. Mini-Player: Hinweis zur Freigabe erscheint; **mit erteilter Freigabe ungetestet** (Freigabe am Tablet bewusst nicht selbst erteilt). Wetter: „keine Daten“ sauber angezeigt; **echter Abruf ungetestet** (Tablet ohne Position). |
+
+Weitere Ergebnisse am K30:
+- Seitenwechsel kalt (alle 5 Seiten): schlechtester 49,8 ms, 11 % ruckelige Bilder; Diagnose zeigt Helligkeit, Fahrdaten-Rate, OBD-Zustand mit Abfragen/s, Wetter.
+- OBD-Abfragen: 5/s im Hintergrund (Runde 1 s), mehr nur bei sichtbaren OBD-Werten. Simulator-km zählen nicht in Trips.
+- Zwei Fehler beim Test gefunden und behoben: Absturz durch gleichzeitigen Zugriff auf die Messkurve (UI liest, Fahrdaten-Thread schreibt) und mehrfach gespeicherte Ergebnisse.
+- Protokoll-Modul: 90 Tests grün.
+
+**Paul muss am Radio prüfen:**
+1. Einstellungen › Helligkeit: was steht bei „Steuerung“? (Systemhelligkeit oder App-Fenster.) Nachts dunkler?
+2. Tacho › Trip nach einer Fahrt: Strecke plausibel gegen den Kilometerzähler? Kein Zuwachs im Stand?
+3. Info-Seite: „Internet am Radio“ ja/nein.
+4. Widgets: Mini-Player-Freigabe erteilen (Hinweis antippen) und prüfen, ob Titel/Cover erscheinen.
+
+**Kaufen (für OBD2):** ein ELM327-Adapter mit **echtem ELM327-Chip oder guter Kopie (v1.5/v2.x)**. Bluetooth Classic (SPP) bevorzugt, weil das Radio dafür keine WLAN-Verbindung aufgeben muss; WLAN-Adapter (192.168.0.10:35000) gehen auch, belegen aber das WLAN des Radios. Sehr billige „v2.1“-Klone melden oft falsche Protokolle – im Zweifel ein Markengerät (z. B. mit PIC18F25K80). Der Golf 6 spricht CAN (ISO 15765-4), das kann jeder ELM327.

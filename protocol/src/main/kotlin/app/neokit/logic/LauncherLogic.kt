@@ -116,7 +116,8 @@ object Pages {
     const val SOUND = 1
     const val APPS = 2
     const val DASH = 3
-    const val COUNT = 4
+    const val WIDGETS = 4
+    const val COUNT = 5
 
     /** Next page in [dir] (+1/-1), wrapping around so a single key can cycle through all pages. */
     fun step(page: Int, dir: Int): Int = ((page + dir) % COUNT + COUNT) % COUNT

@@ -44,7 +44,11 @@ object Lang {
 abstract class BaseActivity : Activity() {
     val app get() = application as NeoKitApp
     lateinit var ui: UiBuilder
-    private val nightListener: (Boolean) -> Unit = { rerender() }
+    /** Soft theme change: fade out a little, repaint, fade in. */
+    private val nightListener: (Boolean) -> Unit = {
+        val v = window.decorView
+        v.animate().alpha(0.55f).setDuration(220).withEndAction { rerender(); v.animate().alpha(1f).setDuration(380).start() }.start()
+    }
     private var langAtCreate = ""
 
     /** Rebuild after day/night switch, keeping the scroll position. */
@@ -77,7 +81,10 @@ abstract class BaseActivity : Activity() {
         // language changed in another screen: rebuild with the new resources
         if (app.settings.language != langAtCreate) { recreate(); return }
         applyImmersive()
+        AutoDim.attach(this)
     }
+
+    override fun onPause() { AutoDim.detach(this); super.onPause() }
 
     override fun onDestroy() {
         Night.removeListener(nightListener)

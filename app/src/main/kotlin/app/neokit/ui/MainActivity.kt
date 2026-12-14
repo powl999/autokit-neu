@@ -52,7 +52,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
     private var fit: VideoFit? = null
 
     // ---------------------------------------------------------------- launcher pages
-    private val pageViews = arrayOfNulls<View>(3)      // index 0 = Sound, 1 = Apps, 2 = Speed; the picture is page 0
+    private val pageViews = arrayOfNulls<View>(Pages.COUNT - 1)   // index 0 = Sound, 1 = Apps, 2 = Speed, 3 = Widgets; the picture is page 0
     private lateinit var dockSlot: FrameLayout
     private val main = Handler(Looper.getMainLooper())
     private var page = 0
@@ -92,11 +92,12 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
     }
 
     fun showPage(i: Int) {
-        val i2 = i.coerceIn(0, 3)
+        val i2 = i.coerceIn(0, Pages.COUNT - 1)
         if (i2 == page) return
         val old = page
         LauncherStats.measureSwitch(this)
         page = i2
+        pages.visiblePage = i2
         menuOpen = false
         val w = root.width
         val anim = w > 0
@@ -123,7 +124,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
 
     private fun pageView(i: Int): View {
         pageViews[i - 1]?.let { return it }
-        val v = when (i) { 1 -> pages.sound(); 2 -> pages.apps(); else -> pages.speedometer() }
+        val v = when (i) { 1 -> pages.sound(); 2 -> pages.apps(); 3 -> pages.speedometer(); else -> pages.widgetPage() }
         pageViews[i - 1] = v
         root.addView(v, FrameLayout.LayoutParams(-1, -1))
         return v
@@ -131,7 +132,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
 
     /** One page again (favourites, hidden apps, new app list); the others stay. */
     fun rebuildPage(i: Int) {
-        if (i !in 1..3) return
+        if (i !in 1 until Pages.COUNT) return
         val old = pageViews[i - 1] ?: return
         val idx = root.indexOfChild(old)
         root.removeView(old)
@@ -225,7 +226,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
             // test hook: adb shell am start ... --ei stallms 800 (short "plugged, but no picture" time)
             i?.getIntExtra("stallms", 0)?.let { if (it > 0) LinkService.debugStallMs = it.toLong() }
             // test hook: --ei page 0..3 opens a home screen page
-            i?.getIntExtra("page", -1).let { if (it != null && it >= 0) { if (it == 2 || it == 3) pageView(it).visibility = View.VISIBLE; showPage(it) } }
+            i?.getIntExtra("page", -1).let { if (it != null && it >= 0) { if (it >= 2) pageView(it).visibility = View.VISIBLE; showPage(it) } }
         }
         if (i?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
             AppLog.i("ui", "started by USB attach (permission granted by the system)")
@@ -274,7 +275,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
     private fun buildRoot() {
         // swipes only where no live picture takes the touch
         root = SwipeFrame(this, { page != 0 || menuOpen || DongleState.state !is State.Streaming }) { next ->
-            showPage((page + if (next) 1 else -1).coerceIn(0, 3))
+            showPage((page + if (next) 1 else -1).coerceIn(0, Pages.COUNT - 1))
         }.apply { setBackgroundColor(0xFF000000.toInt()) }
         videoFrame = FrameLayout(this)
         surfaceView = SurfaceView(this)

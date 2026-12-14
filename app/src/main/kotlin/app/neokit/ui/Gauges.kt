@@ -25,6 +25,7 @@ class GaugeState(
     val hue: IntArray,           // three colours of the page
     val palette: Glass.Palette,
     val density: Float,
+    val rpm: Int = -1,           // 1/min from OBD2, -1 = none
 )
 
 /** One look of the speedometer. New designs: implement, add to [GaugeDesigns.all], add a name string. */
@@ -36,8 +37,8 @@ interface GaugeDesign {
 }
 
 object GaugeDesigns {
-    val all: List<() -> GaugeDesign> = listOf(::AnalogGauge, ::DigitalGauge, ::MinimalGauge)
-    val ids = listOf("analog", "digital", "minimal")
+    val all: List<() -> GaugeDesign> = listOf(::AnalogGauge, ::DigitalGauge, ::MinimalGauge, ::RpmGauge)
+    val ids = listOf("analog", "digital", "minimal", "rpm")
 
     fun create(id: String): GaugeDesign = all[ids.indexOf(id).coerceAtLeast(0)]()
     fun next(id: String): String = ids[(ids.indexOf(id) + 1).mod(ids.size)]
@@ -198,6 +199,7 @@ class GaugeView(ctx: Context, designId: String, private val onLongPressDesign: (
     var max = 160
     private var design: GaugeDesign = GaugeDesigns.create(designId)
     private var speed = -1
+    private var rpm = -1
     private var hue = Hue.dash
     private val gate = RedrawGate(33)
     private val delayed = Runnable { gate.drawn(SystemClock.uptimeMillis()); invalidate() }
@@ -220,12 +222,15 @@ class GaugeView(ctx: Context, designId: String, private val onLongPressDesign: (
     }
 
     /** [kmh] in km/h, negative = no signal. */
-    fun setSpeed(kmh: Float, hue: IntArray) {
+    fun setSpeed(kmh: Float, hue: IntArray, rpmNow: Float = -1f) {
+        rpm = if (rpmNow < 0) -1 else rpmNow.toInt()
         val v = if (kmh < 0) -1 else kmh.toInt()
         if (!hue.contentEquals(this.hue)) { this.hue = hue; design.reset(); gate.invalidate() }
         speed = v
         if (!isShown) { gate.invalidate(); return }   // drawn when it becomes visible
-        when (val wait = gate.offer(v, SystemClock.uptimeMillis())) {
+        // redraw key: speed and rpm in 50er steps (rpm only matters for the rpm design)
+        val key = if (design.id == "rpm") v * 1000 + rpm / 50 else v
+        when (val wait = gate.offer(key, SystemClock.uptimeMillis())) {
             0L -> invalidate()
             -1L -> {}
             else -> postDelayed(delayed, wait)
@@ -237,8 +242,44 @@ class GaugeView(ctx: Context, designId: String, private val onLongPressDesign: (
     override fun onDraw(c: Canvas) {
         val ctx = context
         design.draw(c, width.toFloat(), height.toFloat(),
-            GaugeState(speed, max, Night.isNight, Glass.level(ctx), hue, Glass.palette(), resources.displayMetrics.density))
+            GaugeState(speed, max, Night.isNight, Glass.level(ctx), hue, Glass.palette(), resources.displayMetrics.density, rpm))
     }
 
     override fun onDetachedFromWindow() { removeCallbacks(delayed); super.onDetachedFromWindow() }
+}
+
+/** Rev counter (OBD2): arc 0–7000 1/min with a red zone, speed as number in the middle. */
+class RpmGauge : GaugeDesign {
+    override val id = "rpm"
+    private val box = RectF()
+    private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.BUTT }
+    private val arc = Paint(track)
+    private val red = Paint(track).apply { color = 0xFFE5484D.toInt() }
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val number = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; isFakeBoldText = true }
+    private val maxRpm = 7000f
+
+    override fun draw(c: Canvas, w: Float, h: Float, s: GaugeState) {
+        val d = min(w, h); val dp = s.density; val cx = w / 2; val cy = h / 2
+        val stroke = 16 * dp; val inset = 8 * dp + stroke / 2
+        box.set(cx - d / 2 + inset, cy - d / 2 + inset, cx + d / 2 - inset, cy + d / 2 - inset)
+        track.strokeWidth = stroke; arc.strokeWidth = stroke; red.strokeWidth = stroke * 0.45f
+        track.color = if (s.night) 0x33FFFFFF else 0x26000000
+        c.drawArc(box, 135f, 270f, false, track)
+        c.drawArc(box, 135f + 270f * 6000f / maxRpm, 270f * 1000f / maxRpm, false, red)
+        val frac = if (s.rpm < 0) 0f else (s.rpm / maxRpm).coerceIn(0f, 1f)
+        arc.color = if (s.rpm >= 6000) 0xFFE5484D.toInt() else s.hue[0]
+        if (frac > 0) c.drawArc(box, 135f, 270f * frac, false, arc)
+        label.color = s.palette.textDim; label.textSize = 11 * dp
+        for (k in 0..7) {
+            val a = Math.toRadians(135.0 + 270.0 * k / 7)
+            val r = d / 2 - inset - stroke - 8 * dp
+            c.drawText("$k", cx + (kotlin.math.cos(a) * r).toFloat(), cy + (kotlin.math.sin(a) * r).toFloat() + 4 * dp, label)
+        }
+        number.color = s.palette.text; number.textSize = d * 0.17f
+        c.drawText(if (s.speed < 0) "···" else "${s.speed}", cx, cy + d * 0.02f, number)
+        label.textSize = 12 * dp
+        c.drawText("km/h", cx, cy + d * 0.08f, label)
+        c.drawText(if (s.rpm < 0) "OBD2 –" else "${s.rpm} 1/min", cx, cy + d * 0.2f, label)
+    }
 }

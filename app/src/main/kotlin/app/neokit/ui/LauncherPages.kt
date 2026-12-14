@@ -50,11 +50,15 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
     private var dashRows: Array<TextView> = emptyArray()
     private var dashStatus: TextView? = null
     private var dock: Dock? = null
+    private var widgets: WidgetPage? = null
+
+    fun widgetPage(): View = shell(Hue.apps) { col -> widgets = WidgetPage(this, act).also { it.build(col) } }
 
     /** Forget live views (before the pages are rebuilt). */
     fun clear() {
         clockViews.clear(); dateViews.clear(); speedViews.clear(); nightButtons.clear(); volumeBars.clear()
         embedded.forEach { it.release() }; embedded.clear()
+        widgets?.release(); widgets = null; drive.clear()
         mediaViews.clear(); gauges.clear(); backdrops.clear(); dashRows = emptyArray(); dashStatus = null; dock = null
     }
 
@@ -84,8 +88,12 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
             it.text = if (title.isEmpty()) act.getString(R.string.music_none)
             else listOf(DongleState.mediaTitle, DongleState.mediaArtist).filter { s -> s.isNotEmpty() }.joinToString("\n")
         }
-        gauges.forEach { it.setSpeed(speed, Hue.dash) }
-        refreshDash()
+        val obdSpeed = app.neokit.core.ObdManager.values[app.neokit.obd.Pid.SPEED]?.takeIf { app.neokit.core.ObdManager.connected }
+        val rpm = app.neokit.core.ObdManager.values[app.neokit.obd.Pid.RPM]?.takeIf { app.neokit.core.ObdManager.connected } ?: -1f
+        gauges.forEach { it.setSpeed(obdSpeed ?: speed, Hue.dash, rpm) }
+        if (visiblePage == app.neokit.logic.Pages.DASH || visiblePage == app.neokit.logic.Pages.WIDGETS) app.neokit.core.ObdManager.onScreen()
+        if (visiblePage == app.neokit.logic.Pages.DASH) { refreshDash(); drive.tick() }
+        if (visiblePage == app.neokit.logic.Pages.WIDGETS) widgets?.tick()
         dashStatus?.text = when {
             speed >= 0 -> ""
             GpsMeter.lastFixAgeMs < 0 -> act.getString(R.string.gps_search)
@@ -94,9 +102,9 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
     }
 
     // ---------------------------------------------------------------- building blocks
-    private fun tint(c: Int, alpha: Int) = (c and 0x00FFFFFF) or (alpha shl 24)
+    internal fun tint(c: Int, alpha: Int) = (c and 0x00FFFFFF) or (alpha shl 24)
 
-    private fun rounded(colors: IntArray, radiusDp: Float): GradientDrawable = GradientDrawable().apply {
+    internal fun rounded(colors: IntArray, radiusDp: Float): GradientDrawable = GradientDrawable().apply {
         if (colors.size > 1) {
             gradientType = GradientDrawable.LINEAR_GRADIENT
             orientation = GradientDrawable.Orientation.TL_BR
@@ -106,13 +114,13 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
     }
 
     /** Coloured square with a symbol. */
-    private fun iconChip(icon: Int, color: Int, sizeDp: Int = 22): View = FrameLayout(act).apply {
+    internal fun iconChip(icon: Int, color: Int, sizeDp: Int = 22): View = FrameLayout(act).apply {
         background = rounded(intArrayOf(tint(color, if (Night.isNight) 0x59 else 0x40)), 12f)
         addView(IconView(act, icon, color, sizeDp), FrameLayout.LayoutParams(ui.dp(sizeDp + 12), ui.dp(sizeDp + 12), Gravity.CENTER))
     }
 
     /** Section title with a coloured symbol. */
-    private fun heading(parent: LinearLayout, icon: Int, color: Int, title: String) {
+    internal fun heading(parent: LinearLayout, icon: Int, color: Int, title: String) {
         val head = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(iconChip(icon, color))
         head.addView(ui.text(title, 17f, bold = true), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(10) })
@@ -120,7 +128,7 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
     }
 
     /** Glass card. [lp] lets cards sit side by side. */
-    private fun card(parent: LinearLayout, lp: LinearLayout.LayoutParams): LinearLayout {
+    internal fun card(parent: LinearLayout, lp: LinearLayout.LayoutParams): LinearLayout {
         val c = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             background = Glass.panel(ui.level, ui.dpf(22))
@@ -131,13 +139,13 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
         return c
     }
 
-    private fun side(parent: LinearLayout): LinearLayout = LinearLayout(act).apply {
+    internal fun side(parent: LinearLayout): LinearLayout = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
         parent.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
     }
 
     /** Round button with a symbol on a glass or coloured disc. */
-    private fun disc(icon: Int, color: Int, sizeDp: Int, fill: Int, onClick: () -> Unit): View = FrameLayout(act).apply {
+    internal fun disc(icon: Int, color: Int, sizeDp: Int, fill: Int, onClick: () -> Unit): View = FrameLayout(act).apply {
         background = rounded(intArrayOf(if (fill == 0) p.panelTop else fill), 60f)
         if (fill == 0 && ui.level != Glass.Level.OFF) (background as GradientDrawable).setStroke(2, p.stroke)
         val ic = IconView(act, icon, color, sizeDp / 2)
@@ -148,7 +156,7 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
     }
 
     /** Two-line button in a colour gradient. */
-    private fun banner(colors: IntArray, icon: Int, title: String, subtitle: String, onClick: () -> Unit): LinearLayout =
+    internal fun banner(colors: IntArray, icon: Int, title: String, subtitle: String, onClick: () -> Unit): LinearLayout =
         LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             background = rounded(colors, 20f)
@@ -168,7 +176,7 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
     private fun toggleNight() { Night.toggleManual() }
 
     /** Full page: backdrop, top bar (clock, speed, day/night), scrollable content. */
-    private fun shell(colors: IntArray, build: (LinearLayout) -> Unit): Backdrop {
+    internal fun shell(colors: IntArray, build: (LinearLayout) -> Unit): Backdrop {
         val frame = Backdrop(act, ui.level, colors, settings.moveBlobs, Wallpaper.get(act))
         backdrops += frame
         val outer = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
@@ -228,7 +236,8 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
             tabs = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
             addView(tabs, LayoutParams(-1, -2))
             val defs = listOf(Triple(IconView.CAR, R.string.page_auto, 0), Triple(IconView.NOTE, R.string.page_sound, 1),
-                Triple(IconView.GRID, R.string.btn_apps, 2), Triple(IconView.GAUGE, R.string.page_dash, 3))
+                Triple(IconView.GRID, R.string.btn_apps, 2), Triple(IconView.GAUGE, R.string.page_dash, 3),
+                Triple(IconView.STAR, R.string.page_widgets, 4))
             defs.forEach { (icon, title, i) ->
                 val t = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
                 val ic = IconView(act, icon, p.text, 24)
@@ -510,14 +519,31 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
     }
 
     // ---------------------------------------------------------------- Speed
+    /** Sub page of the speedometer page (0 tacho, 1 trip, 2 acceleration, 3 OBD2); kept across rebuilds. */
+    var dashTab = 0
+    val drive by lazy { DrivePages(this, act) }
+    /** Page index on screen (MainActivity), so tick() only updates what is visible. */
+    var visiblePage = -1
+
     fun speedometer(): View = shell(Hue.dash) { col ->
+        val tabs = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(act.tr("Tacho", "Speed"), "Trip", act.tr("Messung", "Timer"), "OBD2").forEachIndexed { i, name ->
+            tabs.addView(ui.pill(name, accent = i == dashTab) { dashTab = i; (act as? MainActivity)?.rebuildPage(app.neokit.logic.Pages.DASH) },
+                LinearLayout.LayoutParams(-2, -2).apply { rightMargin = ui.dp(8) })
+        }
+        col.addView(tabs, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(10) })
+        drive.clear()
+        when (dashTab) { 1 -> drive.trip(col); 2 -> drive.accel(col); 3 -> drive.obd(col); else -> tacho(col) }
+    }
+
+    private fun tacho(col: LinearLayout) {
         if (!GpsMeter.hasPermission(act)) {
             val c = card(col, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 0 })
             heading(c, IconView.PIN, Hue.ORANGE, act.getString(R.string.page_dash))
             c.addView(ui.text(act.getString(R.string.gps_allow_hint), 16f, dim = true))
             val b = banner(intArrayOf(Hue.ORANGE, Hue.CORAL), IconView.PIN, act.getString(R.string.gps_allow), "") { askGps() }
             c.addView(b, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
-            return@shell
+            return
         }
         val r = side(col).apply { layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { topMargin = 0 } }
         val gc = card(r, LinearLayout.LayoutParams(0, -1, 1.15f)).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -535,7 +561,7 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
             background = Glass.panel(ui.level, ui.dpf(20))
             setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10))
             isClickable = true
-            setOnClickListener { GpsMeter.resetTrip() }
+            setOnClickListener { ui.confirm("Trip A", act.tr("Trip A auf null setzen?", "Reset trip A?")) { app.neokit.core.DriveData.resetTrip('a') } }
         }
         reset.addView(IconView(act, IconView.RESET, p.text, 20))
         reset.addView(ui.text(act.getString(R.string.btn_trip_reset), 15f, bold = true), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(8) })
@@ -550,9 +576,10 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
         val b = GpsMeter.bearing
         fun row(i: Int, v: String) { dashRows[i].text = v }
         row(0, if (b < 0) "—" else act.getString(dirs[((b + 22) / 45) % 8]) + "  ($b°)")
-        row(1, "%.1f %s".format(GpsMeter.tripKm, act.getString(R.string.unit_km)))
-        row(2, "${GpsMeter.avgKmh()} ${act.getString(R.string.unit_kmh)}")
-        row(3, "${GpsMeter.maxKmh} ${act.getString(R.string.unit_kmh)}")
+        val t = app.neokit.core.DriveData.trips.a
+        row(1, "%.1f %s".format(t.distM / 1000, act.getString(R.string.unit_km)))
+        row(2, "%.0f %s".format(t.avgKmh, act.getString(R.string.unit_kmh)))
+        row(3, "%.0f %s".format(t.maxKmh, act.getString(R.string.unit_kmh)))
         row(4, if (GpsMeter.altitudeM.isNaN()) "—" else "%.0f %s".format(GpsMeter.altitudeM, act.getString(R.string.unit_m)))
         row(5, if (GpsMeter.accuracyM < 0) "—" else "± %.0f %s".format(GpsMeter.accuracyM, act.getString(R.string.unit_m)))
         row(6, "${GpsMeter.satellites}")
