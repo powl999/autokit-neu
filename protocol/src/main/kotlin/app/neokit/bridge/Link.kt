@@ -38,6 +38,8 @@ class BridgeLink(
     private val now: () -> Long,
     private val events: Events,
     private val rnd: SecureRandom = SecureRandom(),
+    /** Radio: shared across connections, so wrong codes count over reconnects. */
+    val pairing: Pairing = Pairing(),
 ) {
     enum class Role { RADIO, PHONE }
     enum class State { HELLO, PAIRING, AUTH, READY, CLOSED }
@@ -57,8 +59,10 @@ class BridgeLink(
     var heartbeatMs = 15_000L
     var timeoutMs = 45_000L
     /** Radio: current pairing code (null = pairing not open). Phone: code entered by the user. */
-    var code: String? = null
-    var failedCodes = 0; private set
+    var code: String?
+        get() = pairing.code
+        set(v) { pairing.code = v }
+    val failedCodes get() = pairing.failures
     var lastRttMs = -1L; private set
     var lastRx = now(); private set
     private var lastTx = 0L
@@ -126,8 +130,8 @@ class BridgeLink(
         val c = code
         val got = m.data.str("proof")?.let { runCatching { Base64.getDecoder().decode(it) }.getOrNull() }
         if (c == null || got == null || !MessageDigest.isEqual(got, proof(c.toByteArray(), "pair", peerFirst = true))) {
-            failedCodes++
-            if (failedCodes >= 3) { code = newCode(); failedCodes = 0 }
+            pairing.failures++
+            if (pairing.failures >= 3) { code = newCode(); pairing.failures = 0 }
             reject("falscher Kopplungs-Code"); return
         }
         val secret = ByteArray(32).also { rnd.nextBytes(it) }
@@ -202,6 +206,9 @@ class BridgeLink(
     private fun newCode(): String = "%06d".format(rnd.nextInt(1_000_000))
     private fun b64(b: ByteArray) = Base64.getEncoder().encodeToString(b)
 }
+
+/** Pairing code and wrong attempts of the radio, kept across connections. */
+class Pairing { @Volatile var code: String? = null; @Volatile var failures = 0 }
 
 /** Wait before the next connection attempt: 1, 2, 4 … 30 s, reset after a good session. */
 class Backoff(private val maxMs: Long = 30_000) {

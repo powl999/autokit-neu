@@ -300,7 +300,9 @@ class WidgetPage(private val lp: LauncherPages, private val act: BaseActivity) {
             temp.text = "%.0f °C".format(w.tempC)
             desc.text = app.neokit.bridge.Weather.text(w.code) + " · %.0f km/h Wind".format(w.windKmh)
             age.text = (if (min < 1) act.tr("gerade eben", "just now") else act.tr("vor $min Min", "$min min ago")) +
-                (if (min > 90) act.tr(" · veraltet", " · outdated") else "") + " · " + WeatherCache.via
+                (if (min > 90) act.tr(" · veraltet", " · outdated") else "") + " · " + WeatherCache.via +
+                (if (w.source == "open-meteo.com") " · Daten: Open-Meteo.com (CC BY 4.0)" else "") +
+                (if (!app.neokit.core.BridgeService.connected && act.app.settings.bridgeEnabled) act.tr(" · keine Verbindung zum Handy", " · no phone connection") else "")
             hours.text = w.hours.filter { it.t > System.currentTimeMillis() }.take(4).joinToString("   ") {
                 SimpleDateFormat("HH", Locale.getDefault()).format(Date(it.t)) + "h %.0f°".format(it.tempC)
             }

@@ -61,6 +61,9 @@ object LauncherStats {
         "Helligkeit" to AutoDim.summary() + " · Nacht-Anteil %.2f (%s)".format(Night.nightness, Night.activeSource),
         "Fahrdaten" to "%.1f Werte/s aus %s".format(app.neokit.core.DriveData.sampleRateHz, app.neokit.core.DriveData.source),
         "OBD2" to "${app.neokit.core.ObdManager.state}" + (app.neokit.core.ObdManager.session()?.let { " · %.1f Abfragen/s · ${it.supported.size} Werte".format(it.queriesPerSecond) } ?: ""),
+        "Handy-Brücke" to app.neokit.core.BridgeService.statusText(),
+        "Brücke Test" to app.neokit.core.BridgeService.stats.let { "RFCOMM · Verbindungen ${it.connects} · Abbrüche ${it.drops} · Aufbau ${it.lastSetupMs} ms · RTT ${it.rttText()} · Heartbeats ${it.heartbeats} · Lücke max ${it.maxGapMs / 1000} s · letzte: ${it.lastType.ifEmpty { "—" }}" },
+        "Bluetooth" to app.neokit.core.BridgeService.capabilities(),
         "Wetter" to (app.neokit.core.WeatherCache.weather?.let { "vor ${(System.currentTimeMillis() - it.at) / 60000} min über ${app.neokit.core.WeatherCache.via}" } ?: "keine Daten") +
             app.neokit.core.WeatherCache.lastError.let { if (it.isEmpty()) "" else " · $it" },
     )

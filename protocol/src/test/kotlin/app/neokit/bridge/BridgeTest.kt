@@ -67,11 +67,11 @@ class LinkTest {
     }
 
     /** Two links wired directly; messages go through encode/decode like on the wire. */
-    private inner class Pair(radioStore: SecretStore, phoneStore: SecretStore) {
+    private inner class Pair(radioStore: SecretStore, phoneStore: SecretStore, pairing: Pairing = Pairing()) {
         val re = Ev(); val pe = Ev()
         lateinit var radio: BridgeLink; lateinit var phone: BridgeLink
         init {
-            radio = BridgeLink(BridgeLink.Role.RADIO, "radio-1", "Radio", radioStore, { m -> phone.receive(Msg.decode(m.encode())) }, { clock }, re)
+            radio = BridgeLink(BridgeLink.Role.RADIO, "radio-1", "Radio", radioStore, { m -> phone.receive(Msg.decode(m.encode())) }, { clock }, re, pairing = pairing)
             phone = BridgeLink(BridgeLink.Role.PHONE, "phone-1", "Handy", phoneStore, { m -> radio.receive(Msg.decode(m.encode())) }, { clock }, pe)
         }
         fun start() { radio.start(); phone.start() }
@@ -103,17 +103,24 @@ class LinkTest {
     @Test
     fun wrongCodeRejectedAndCodeRenewedAfterThree() {
         val rs = MemoryStore()
-        var first = ""
-        repeat(3) { i ->
-            val p = Pair(rs, MemoryStore())
-            if (i > 0) p.radio.code = first.ifEmpty { null }
+        val pairing = Pairing()                       // the radio keeps it across connections
+        val codes = ArrayList<String>()
+        repeat(3) {
+            val p = Pair(rs, MemoryStore(), pairing)
             p.start()
-            if (i == 0) first = p.radio.code!!
-            p.phone.submitCode(if (first == "000000") "111111" else "000000")
+            codes += p.radio.code!!
+            p.phone.submitCode(if (p.radio.code == "000000") "111111" else "000000")
             assertTrue(p.re.closed.contains("falscher"))
             assertTrue(!p.pe.ready)
             assertNull(rs.secret("phone-1"))
         }
+        assertEquals(codes[0], codes[1]); assertEquals(codes[1], codes[2])   // same code for attempts 1-3
+        assertTrue(pairing.code != null && pairing.code != codes[0])           // renewed after the third (1:10^6 equal by chance)
+        assertEquals(0, pairing.failures)                                     // reset after the third
+        val p = Pair(rs, MemoryStore(), pairing); p.start()
+        // right code after renewal works
+        p.phone.submitCode(p.radio.code!!)
+        assertTrue(p.re.ready)
     }
 
     @Test
@@ -157,5 +164,47 @@ class LinkTest {
         val b = Backoff()
         assertEquals(listOf(1000L, 2000L, 4000L, 8000L, 16000L, 30000L, 30000L), List(7) { b.next() })
         b.reset(); assertEquals(1000L, b.next())
+    }
+}
+
+class OpenMeteoTest {
+    @Test
+    fun parsesRealResponse() {
+        // real answer for Berlin, fetched 14.12.2026
+        val text = javaClass.getResource("/openmeteo-berlin.json")!!.readText()
+        val w = OpenMeteo.parse(text, 5)
+        assertEquals(1.1, w.tempC); assertEquals(61, w.code); assertEquals(false, w.isDay)
+        assertEquals(8, w.hours.size); assertEquals(1797278400000L, w.hours[0].t); assertEquals(100, w.hours[0].rainPct)
+        assertTrue(OpenMeteo.url(52.5249, 13.4).contains("latitude=52.52&longitude=13.40"))
+    }
+}
+
+class SessionTest {
+    @Test
+    fun twoSessionsOverPipes() {
+        val aIn = java.io.PipedInputStream(1 shl 16); val bOut = java.io.PipedOutputStream(aIn)
+        val bIn = java.io.PipedInputStream(1 shl 16); val aOut = java.io.PipedOutputStream(bIn)
+        val rs = MemoryStore(); val ps = MemoryStore()
+        rs.save("phone", ByteArray(32) { 7 }); ps.save("radio", ByteArray(32) { 7 })
+        val st = LinkStats(); val pt = LinkStats()
+        val radio = Session(st); val phone = Session(pt)
+        val got = java.util.concurrent.LinkedBlockingQueue<Msg>()
+        val ev = object : BridgeLink.Events { override fun message(m: Msg) { got += m } }
+        val t1 = Thread { radio.run(aIn, aOut, 0, { aIn.close(); aOut.close() }) { send -> BridgeLink(BridgeLink.Role.RADIO, "radio", "R", rs, send, System::currentTimeMillis, ev) } }
+        val t2 = Thread { phone.run(bIn, bOut, 0, { bIn.close(); bOut.close() }) { send -> BridgeLink(BridgeLink.Role.PHONE, "phone", "P", ps, send, System::currentTimeMillis, object : BridgeLink.Events {}) } }
+        t1.start(); t2.start()
+        val end = System.currentTimeMillis() + 3000
+        while (phone.link?.state != BridgeLink.State.READY && System.currentTimeMillis() < end) Thread.sleep(10)
+        assertEquals(BridgeLink.State.READY, phone.link?.state)
+        phone.link!!.ping()
+        phone.link!!.sendData(Bridge.T.WEATHER, mapOf("temp" to 1L))
+        assertEquals("weather", got.poll(2, java.util.concurrent.TimeUnit.SECONDS)?.type)
+        while (pt.lastRtt() < 0 && System.currentTimeMillis() < end) Thread.sleep(10)
+        assertTrue(pt.lastRtt() >= 0)
+        phone.link!!.close("test")
+        bIn.close(); bOut.close()
+        t2.join(2000); t1.join(3000)
+        assertTrue(!t1.isAlive && !t2.isAlive)
+        assertEquals(1, st.drops)
     }
 }

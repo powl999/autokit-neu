@@ -42,11 +42,13 @@ data class Msg(val type: String, val data: Map<String, Any?> = emptyMap(), val t
 
 /** Length-prefixed frames on a byte stream. */
 object Frames {
-    fun write(out: OutputStream, m: Msg) {
+    /** Returns the bytes written (header included). */
+    fun write(out: OutputStream, m: Msg): Int {
         val b = m.encode()
         require(b.size <= Bridge.MAX_FRAME) { "frame too large" }
         val h = byteArrayOf((b.size ushr 24).toByte(), (b.size ushr 16).toByte(), (b.size ushr 8).toByte(), b.size.toByte())
         synchronized(out) { out.write(h + b); out.flush() }
+        return b.size + 4
     }
 
     /** Blocks for one frame. Broken length → IOException (connection is rebuilt); bad JSON → null (frame dropped). */

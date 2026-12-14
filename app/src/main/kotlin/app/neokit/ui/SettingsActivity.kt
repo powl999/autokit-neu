@@ -16,6 +16,7 @@ import app.neokit.audio.MicTest
 import app.neokit.core.AppLog
 import app.neokit.core.AppCatalog
 import app.neokit.core.IconPack
+import android.view.View
 import app.neokit.core.ObdManager
 import app.neokit.logic.AppLists
 import app.neokit.core.DeviceInfo
@@ -222,6 +223,47 @@ class SettingsActivity : BaseActivity() {
         ui.slider(c, tr("Hubraum", "Displacement"), 8, 40, (st.engineLitres * 10).toInt(), { "%.1f l".format(it / 10f) }) { st.engineLitres = it / 10f }
         c.addView(ui.text(tr("Nur lesend: NeoKit schreibt nichts ins Fahrzeug. Einzige Ausnahme: Fehlercodes löschen nach doppelter Bestätigung.",
             "Read only. The only exception: clearing trouble codes after double confirmation."), 14f, dim = true))
+
+        // Phase 11: phone bridge
+        c = ui.card(col, tr("Handy-Brücke", "Phone bridge"))
+        ui.switch(c, tr("Brücke aktiv", "Bridge on"), st.bridgeEnabled,
+            tr("Das Handy (App „Radio-Brücke“) liefert Wetter. Das Radio sendet dafür eine grobe Position (≈1 km), nur an das gekoppelte Handy.",
+                "The phone app delivers weather; the radio sends a coarse position (≈1 km) to the paired phone only.")) {
+            st.bridgeEnabled = it
+            if (it && !BridgeService.hasPermission(this) && Build.VERSION.SDK_INT >= 31) requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 32)
+            if (it) BridgeService.start() else BridgeService.stop()
+            rerender()
+        }
+        if (st.bridgeEnabled) {
+            val bonded = runCatching {
+                @Suppress("MissingPermission")
+                BridgeService.adapter(this)!!.bondedDevices.map { it.address to "${it.name} (…${it.address.takeLast(5)})" }
+            }.getOrDefault(emptyList())
+            ui.choice(c, tr("Handy", "Phone"), listOf("" to tr("erstes Handy mit richtigem Code", "first phone with the right code")) + bonded, st.bridgePhone) { st.bridgePhone = it }
+            val code = ui.text("", 30f, bold = true).apply { setTextColor(Hue.ORANGE) }
+            val stat = ui.row(c, tr("Zustand", "State"), BridgeService.statusText())
+            c.addView(code)
+            val upd = object : Runnable {
+                override fun run() {
+                    if (code.tag == "done") return
+                    val pc = BridgeService.pairCode
+                    code.text = if (pc != null) tr("Kopplungs-Code: ", "Pairing code: ") + pc.chunked(3).joinToString(" ") else ""
+                    code.visibility = if (pc != null) View.VISIBLE else View.GONE
+                    stat.text = BridgeService.statusText()
+                    code.postDelayed(this, 1000)
+                }
+            }
+            code.post(upd)
+            code.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {}
+                override fun onViewDetachedFromWindow(v: View) { v.removeCallbacks(upd); v.tag = "done" }
+            })
+            ui.row(c, "Bluetooth", BridgeService.capabilities(this))
+            ui.button(c, tr("Kopplung vergessen", "Forget pairing")) {
+                ui.confirm(tr("Kopplung vergessen?", "Forget pairing?"), tr("Das Handy muss danach den Code neu eingeben.", "The phone must enter the code again.")) { BridgeService.forget(); rerender() }
+            }
+            ui.button(c, tr("Bluetooth-Einstellungen öffnen", "Open Bluetooth settings")) { startActivity(Intent(SysSettings.ACTION_BLUETOOTH_SETTINGS)) }
+        }
 
         // Phase 10/11: weather
         c = ui.card(col, tr("Wetter", "Weather"))

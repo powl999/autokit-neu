@@ -27,6 +27,7 @@ class NeoKitApp : Application() {
         app.neokit.core.WeatherCache.init(this)
         Night.init(this, settings)
         ObdManager.init(this, settings)
+        app.neokit.core.BridgeService.init(this, settings)
         app.neokit.ui.EmbedProbe.init(this)
         app.neokit.core.AppCatalog.init(this)
     }

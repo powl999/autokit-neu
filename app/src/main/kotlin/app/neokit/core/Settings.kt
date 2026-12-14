@@ -72,6 +72,10 @@ class Settings(ctx: Context) {
     var accelWarned by bool(false)
     /** Weather straight from the internet when the radio has a connection. */
     var weatherDirect by bool(true)
+    // Phase 11: phone bridge
+    var bridgeEnabled by bool(false)
+    var bridgePhone by str("")          // MAC of the paired phone; "" = the first phone that pairs with the code
+    var radioId by str("")
     var autostart by bool(true)
     var syncNightToPhone by bool(true)
     // Design
