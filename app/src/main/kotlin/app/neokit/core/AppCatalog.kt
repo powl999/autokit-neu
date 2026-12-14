@@ -119,6 +119,9 @@ object AppCatalog {
     }.getOrDefault(0)
 
     private fun iconDir() = File(appCtx.cacheDir, "icons")
+
+    /** After an icon import: drop memory and disk icon caches. */
+    fun clearIconCache() { bitmaps.evictAll(); runCatching { iconDir().deleteRecursively() } }
     private fun diskFile(a: App, k: String) = File(iconDir(), "${k}_${version(a)}.png")
 
     private fun readDisk(a: App, k: String): Bitmap? = runCatching {
@@ -138,7 +141,7 @@ object AppCatalog {
     /** Icon pack first (if chosen), else the uniform tile. */
     private fun renderIcon(a: App, px: Int, tile: Boolean): Bitmap {
         val own = icon(appCtx, a)
-        IconPack.get(appCtx, pack())?.render(a, own, px)?.let { b ->
+        (if (pack() == IconImport.ID) IconImport.render(appCtx, a, own, px) else IconPack.get(appCtx, pack())?.render(a, own, px))?.let { b ->
             if (!st.iconWatercolor) return b
             // watercolour wash in the app's colour (own choice or taken from its original icon)
             val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)

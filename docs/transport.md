@@ -10,10 +10,13 @@ Stand 14.12.2026. Messwerte, die noch fehlen, sind als **offen** markiert.
 - Die Test-Oberfläche ist in beide Apps eingebaut statt in getrennte Mini-Apps (gleicher Code wie im Betrieb, weniger doppelte Pflege):
   - Handy: App „Radio-Brücke“ › Transport-Test (20× Ping, Trennen + neu, Zähler, Uhrzeit fürs Foto),
   - Radio: Diagnose › Startbildschirm › „Brücke Test“ und „Bluetooth“.
-- Messung K30 (Server) ↔ Nothing Phone (3a) Pro (Client): **offen** – Kopplung braucht das entsperrte Handy.
-  - RTT: offen
-  - Wiederverbindung: offen
-  - 10-min-Heartbeat: offen
+- Messung K30 (Server, Android 15) ↔ Nothing Phone (3a) Pro (Client, Android 17), 14.12.2026 21:26–21:37, ca. 1 m Abstand:
+  - Erstverbindung mit Kopplungs-Code: RFCOMM steht nach < 1 s, READY nach Code-Eingabe (17,8 s inkl. Tippen).
+  - RTT (20 Pings, JSON-Rahmen): min 36 / Ø 115 / max 203 ms.
+  - Wiederverbindung nach absichtlichem Trennen: 1 177 ms bis READY (gespeichertes Geheimnis, kein Code).
+  - 10-min-Heartbeat: 10:38 min ohne Abbruch, 21 Heartbeats, größte Lücke 15 s, Verkehr ≈ 4 KB je Richtung.
+  - Testdaten (Wetter) kamen am Tablet an und standen im Widget („Handy (Testdaten)“).
+  - Akku am Handy: in 10 min nicht messbar (batterystats ordnet zu grob zu) – **offen**, längerer Lauf nötig.
 - Am Radio: **offen**. Größtes Risiko: Viele Android-Radios haben ein eigenes Bluetooth-Modul für Freisprechen/Musik, das nicht über den Android-Bluetooth-Stack läuft. Dann fehlt ein nutzbarer `BluetoothAdapter`, und RFCOMM ist am Radio unmöglich. Die Diagnose-Zeile „Bluetooth“ zeigt das direkt an („kein BluetoothAdapter …“).
 
 ### 2. BLE GATT (nicht gebaut, Begründung)
@@ -38,4 +41,5 @@ Stand 14.12.2026. Messwerte, die noch fehlen, sind als **offen** markiert.
 - Akku-Optimierung muss für die App aus sein (Knopf in der App).
 
 ## Fehlschläge / Beobachtungen
-- (wird beim Test ergänzt)
+- Erste Handy-Screenshots: Inhalt lag unter der Statusleiste (edge-to-edge ab target 35) → behoben.
+- Bluetooth-Tethering (Android-eigenes Internet über BT): am Radio schaltet sich „Internetzugriff“ wieder aus, wenn am Handy das BT-Tethering nicht an ist (am Handy war es beim Versuch aus). Ob der Radio-Stack PAN kann: **offen**. Deshalb zusätzlich Internet über die Brücke (Phase 11+).

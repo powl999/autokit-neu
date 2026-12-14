@@ -16,6 +16,7 @@ import app.neokit.audio.MicTest
 import app.neokit.core.AppLog
 import app.neokit.core.AppCatalog
 import app.neokit.core.IconPack
+import app.neokit.core.IconImport
 import android.view.View
 import app.neokit.core.ObdManager
 import app.neokit.logic.AppLists
@@ -157,7 +158,24 @@ class SettingsActivity : BaseActivity() {
         ui.switch(c, getString(R.string.set_move_blobs), st.moveBlobs) { st.moveBlobs = it; rerender() }
         ui.switch(c, getString(R.string.set_glass_icons), st.glassIcons) { st.glassIcons = it; rerender() }
         ui.choice(c, getString(R.string.set_icon_pack), listOf("" to getString(R.string.icon_pack_none)) +
+            (IconImport.info(this)?.let { listOf(IconImport.ID to tr("Importiert: ", "Imported: ") + it[0]) } ?: emptyList()) +
             IconPack.installed(this).map { it.first to it.second }, st.iconPack) { st.iconPack = it }
+        val packs = IconPack.installed(this)
+        IconImport.info(this)?.let { ui.row(c, tr("Importierte Icons", "Imported icons"), "${it[0]} · ${it[2]} Icons") }
+        if (packs.isNotEmpty()) ui.button(c, tr("Icon-Pack importieren (danach ohne Pack-App)", "Import icon pack (then no pack app needed)")) {
+            android.app.AlertDialog.Builder(this).setTitle(tr("Welches Icon-Pack?", "Which icon pack?"))
+                .setItems(packs.map { it.second }.toTypedArray()) { _, i ->
+                    val (pkg, label) = packs[i]
+                    android.widget.Toast.makeText(this, tr("Importiere …", "Importing …"), android.widget.Toast.LENGTH_SHORT).show()
+                    IconImport.run(this, pkg, label, AppCatalog.cached() ?: emptyList()) { n ->
+                        runOnUiThread {
+                            if (n >= 0) { st.iconPack = IconImport.ID; AppCatalog.clearIconCache(); rerender() }
+                            android.widget.Toast.makeText(this, if (n >= 0) tr("$n Icons übernommen. Die Pack-App kann jetzt deinstalliert werden.", "$n icons imported. The pack app can be uninstalled now.")
+                                else tr("Import fehlgeschlagen", "Import failed"), android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }.setNegativeButton(android.R.string.cancel, null).show()
+        }
         ui.switch(c, getString(R.string.set_icon_watercolor), st.iconWatercolor) { st.iconWatercolor = it }
         ui.buttonRow(c, getString(R.string.btn_wallpaper_pick) to { pickWallpaper() },
             getString(R.string.btn_wallpaper_clear) to { st.wallpaperUri = ""; Wallpaper.forget(); rerender() })
@@ -259,6 +277,19 @@ class SettingsActivity : BaseActivity() {
                 override fun onViewDetachedFromWindow(v: View) { v.removeCallbacks(upd); v.tag = "done" }
             })
             ui.row(c, "Bluetooth", BridgeService.capabilities(this))
+            ui.button(c, tr("Internet vom Handy über Bluetooth …", "Internet from the phone via Bluetooth …")) {
+                android.app.AlertDialog.Builder(this).setTitle(tr("Internet über Bluetooth (Tethering)", "Internet via Bluetooth tethering"))
+                    .setMessage(tr("Android kann das selbst, NeoKit muss dafür nichts weiterleiten:\n\n" +
+                        "1. Handy: App „Radio-Brücke“ › „Bluetooth-Tethering öffnen“ und einschalten.\n" +
+                        "2. Radio: Bluetooth-Einstellungen › Zahnrad beim Handy › „Internetzugriff“ einschalten.\n" +
+                        "3. Danach steht hier „Internet am Radio: ja“ und das Wetter kommt auch ohne Handy-App.\n\n" +
+                        "Hinweis: etwa 1–2 MBit/s, reicht für Wetter, Karten-Updates und Musik-Metadaten. Manche Handys schalten das Tethering nach einem Neustart wieder aus. " +
+                        "Klappt nur, wenn das Radio den Android-Bluetooth-Stack nutzt (Diagnose › Bluetooth).",
+                        "1. Phone: Radio-Bridge app › open Bluetooth tethering, switch it on.\n2. Radio: Bluetooth settings › gear next to the phone › Internet access on.\n" +
+                        "About 1–2 Mbit/s. Some phones switch tethering off after a reboot."))
+                    .setPositiveButton(tr("Bluetooth-Einstellungen", "Bluetooth settings")) { _, _ -> startActivity(Intent(SysSettings.ACTION_BLUETOOTH_SETTINGS)) }
+                    .setNegativeButton(android.R.string.cancel, null).show()
+            }
             ui.button(c, tr("Kopplung vergessen", "Forget pairing")) {
                 ui.confirm(tr("Kopplung vergessen?", "Forget pairing?"), tr("Das Handy muss danach den Code neu eingeben.", "The phone must enter the code again.")) { BridgeService.forget(); rerender() }
             }

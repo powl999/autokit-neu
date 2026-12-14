@@ -93,6 +93,13 @@ class MainActivity : Activity() {
         }
         button(col, "Akku-Optimierung für diese App ausschalten") { askBattery() }
 
+        section(col, "Internet fürs Radio")
+        col.addView(text("Bluetooth-Tethering einschalten, dann am Radio beim Handy „Internetzugriff“ aktivieren. Android leitet das Internet selbst weiter.", 13f, dim = true))
+        button(col, "Bluetooth-Tethering öffnen") {
+            runCatching { startActivity(Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings")) }
+                .recoverCatching { startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+        }
+
         section(col, "Transport-Test")
         test = text("", 15f, mono = true).also { col.addView(it) }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }

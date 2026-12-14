@@ -45,10 +45,12 @@ class WidgetPage(private val lp: LauncherPages, private val act: BaseActivity) {
     private val live = HashMap<Int, View>()
     private var editing = false
 
-    val types = listOf("player", "clock", "weather", "gauge", "trip", "obd")
+    val types = listOf("player", "clock", "weather", "gauge", "trip", "obd", "apps", "sun", "compass")
     private fun name(t: String) = when (t) {
         "player" -> act.tr("Mini-Player", "Mini player"); "clock" -> act.tr("Uhr", "Clock"); "weather" -> act.tr("Wetter", "Weather")
-        "gauge" -> act.tr("Mini-Tacho", "Mini speedometer"); "trip" -> act.tr("Mini-Trip", "Mini trip"); else -> act.tr("OBD-Kachel", "OBD tile")
+        "gauge" -> act.tr("Mini-Tacho", "Mini speedometer"); "trip" -> act.tr("Mini-Trip", "Mini trip"); "obd" -> act.tr("OBD-Kachel", "OBD tile")
+        "apps" -> act.tr("App-Verknüpfungen (Favoriten)", "App shortcuts (favourites)"); "sun" -> act.tr("Sonne auf/unter", "Sunrise/sunset")
+        else -> act.tr("Richtung und Höhe", "Heading and altitude")
     }
 
     fun build(col: LinearLayout) {
@@ -68,6 +70,11 @@ class WidgetPage(private val lp: LauncherPages, private val act: BaseActivity) {
         bar.removeAllViews()
         if (editing) {
             bar.addView(ui.pill("+ Widget", accent = true) { addDialog() }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = ui.dp(8) })
+            bar.addView(ui.pill(act.tr("Standard", "Default")) {
+                ui.confirm(act.tr("Standard-Widgets", "Default widgets"), act.tr("Aktuelle Anordnung durch die Standard-Widgets ersetzen?", "Replace the layout with the default widgets?")) {
+                    grid.widgets.map { it.id }.forEach { grid.remove(it) }; defaults(); save(); rebuild()
+                }
+            }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = ui.dp(8) })
             bar.addView(ui.pill(act.tr("Fertig", "Done")) { editing = false; showBar(); rebuild() })
             bar.addView(ui.text(act.tr("  Ziehen = verschieben, Ecke = Größe, ✕ = entfernen", "  Drag = move, corner = size, ✕ = remove"), 13f, dim = true))
         } else bar.addView(ui.text(act.tr("Lange drücken zum Bearbeiten", "Long press to edit"), 13f, dim = true))
@@ -77,7 +84,7 @@ class WidgetPage(private val lp: LauncherPages, private val act: BaseActivity) {
         AlertDialog.Builder(act).setTitle(act.tr("Widget hinzufügen", "Add widget"))
             .setItems(types.map { name(it) }.toTypedArray()) { _, w ->
                 val t = types[w]
-                val (ww, hh) = when (t) { "player" -> 3 to 1; "weather" -> 2 to 1; "gauge" -> 2 to 2; else -> 2 to 1 }
+                val (ww, hh) = when (t) { "player", "apps" -> 3 to 1; "weather" -> 2 to 1; "gauge" -> 2 to 2; else -> 2 to 1 }
                 if (grid.add(t, ww, hh, if (t == "obd") Pid.RPM.name else "") == null)
                     android.widget.Toast.makeText(act, act.tr("Kein Platz mehr", "No room left"), android.widget.Toast.LENGTH_SHORT).show()
                 save(); rebuild()
@@ -87,7 +94,14 @@ class WidgetPage(private val lp: LauncherPages, private val act: BaseActivity) {
     private fun load() {
         val text = runCatching { String(file.readFully()) }.getOrNull()
         if (text != null) grid.decode(text)
-        else { grid.add("player", 3, 1); grid.add("clock", 3, 1); grid.add("weather", 2, 1); grid.add("gauge", 2, 2); grid.add("trip", 2, 1) }
+        else defaults()
+    }
+
+    /** First start: a full page of useful widgets (6×3). */
+    private fun defaults() {
+        grid.add("clock", 2, 1); grid.add("player", 4, 1)
+        grid.add("gauge", 2, 2); grid.add("weather", 2, 1); grid.add("trip", 2, 1)
+        grid.add("sun", 2, 1); grid.add("apps", 2, 1)
     }
 
     private fun save() {
@@ -119,6 +133,9 @@ class WidgetPage(private val lp: LauncherPages, private val act: BaseActivity) {
         "weather" -> WeatherWidget(s.w)
         "gauge" -> GaugeWidget()
         "trip" -> TripWidget()
+        "apps" -> AppsWidget()
+        "sun" -> SunWidget()
+        "compass" -> CompassWidget()
         else -> ObdTile(s)
     }
 
@@ -349,6 +366,62 @@ class WidgetPage(private val lp: LauncherPages, private val act: BaseActivity) {
                 pid == Pid.VOLTAGE -> "%.1f %s".format(v, pid.unit)
                 else -> "%.0f %s".format(v, pid.unit)
             }
+        }
+    }
+    /** Favourite apps as icons (long press on an app in the app list makes it a favourite). */
+    private inner class AppsWidget : LinearLayout(act), LiveWidget {
+        private var shown = ""
+        init { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        override fun refresh() {
+            val all = app.neokit.core.AppCatalog.cached() ?: return
+            val favs = app.neokit.logic.AppLists.parse(act.app.settings.favouriteApps)
+            val list = favs.mapNotNull { f -> all.firstOrNull { it.pkg == f } }.ifEmpty { all.take(4) }
+            val key = list.joinToString { it.pkg }
+            if (key == shown) return
+            shown = key; removeAllViews()
+            val px = ui.dp(52)
+            for (a in list.take(8)) {
+                val iv = ImageView(act).apply { setOnClickListener { app.neokit.core.AppCatalog.open(act, a) } }
+                app.neokit.core.AppCatalog.iconBitmap(a, px, true)?.let { iv.setImageBitmap(it) }
+                    ?: app.neokit.core.AppCatalog.iconAsync(a, px, true) { b -> iv.post { iv.setImageBitmap(b) } }
+                addView(iv, LayoutParams(px, px).apply { rightMargin = ui.dp(10) })
+            }
+            if (favs.isEmpty()) addView(ui.text(act.tr("Favoriten: App lange drücken", "Favourites: long press an app"), 12f, dim = true))
+        }
+    }
+
+    /** Sunrise/sunset today from the (last) position. */
+    private inner class SunWidget : LinearLayout(act), LiveWidget {
+        private val main = ui.text("", 22f, bold = true); private val more = ui.text("", 13f, dim = true)
+        private var shownKey = ""
+        init { orientation = VERTICAL; gravity = Gravity.CENTER_VERTICAL; addView(ui.text(act.tr("Sonne", "Sun"), 13f, dim = true)); addView(main); addView(more) }
+        override fun refresh() {
+            val lat = GpsMeter.lastLat; val lon = GpsMeter.lastLon
+            val today = java.time.LocalDate.now()
+            val key = "$today $lat $lon ${System.currentTimeMillis() / 60_000}"
+            if (key == shownKey) return
+            shownKey = key
+            if (lat == null || lon == null) { main.text = "—"; more.text = act.tr("noch keine Position", "no position yet"); return }
+            val d = app.neokit.logic.SunCalc.day(today, lat, lon)
+            val f = SimpleDateFormat("HH:mm", Locale.getDefault())
+            fun t(ms: Long?) = ms?.let { f.format(Date(it)) } ?: "—"
+            main.text = "↑ ${t(d.sunrise)}   ↓ ${t(d.sunset)}"
+            val now = System.currentTimeMillis()
+            val rise = d.sunrise; val set = d.sunset
+            more.text = if (set != null && rise != null && now in rise until set) act.tr("noch ", "") + fmtDuration(set - now) + act.tr(" hell", " of daylight")
+                else act.tr("Dämmerung ", "Twilight ") + t(d.civilDawn) + " / " + t(d.civilDusk)
+        }
+    }
+
+    /** Driving direction (GPS course) and altitude. */
+    private inner class CompassWidget : LinearLayout(act), LiveWidget {
+        private val dir = ui.text("", 30f, bold = true); private val alt = ui.text("", 14f, dim = true)
+        init { orientation = VERTICAL; gravity = Gravity.CENTER_VERTICAL; addView(ui.text(act.tr("Richtung", "Heading"), 13f, dim = true)); addView(dir); addView(alt) }
+        override fun refresh() {
+            val b = GpsMeter.bearing
+            val names = listOf("N", "NO", "O", "SO", "S", "SW", "W", "NW")
+            dir.text = if (b < 0) "—" else "${names[((b + 22) % 360) / 45]}  $b°"
+            alt.text = if (GpsMeter.altitudeM.isNaN()) act.tr("Höhe —", "Altitude —") else act.tr("Höhe ", "Altitude ") + "%.0f m".format(GpsMeter.altitudeM)
         }
     }
 }

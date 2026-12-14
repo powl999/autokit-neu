@@ -112,3 +112,11 @@ Offene Punkte aus dem Auftrag, selbst entschieden. Jede Entscheidung mit Grund; 
 - **Wetter**: Widgets lesen nur den Cache (weather.json). Quelle Handy-Brücke (Phase 11) oder – falls das Radio selbst Internet hat (validiertes Netz) – direkt Open-Meteo, höchstens alle 30 min, Position auf 0,01° gerundet.
 - **Texte**: neue Texte über `tr(de, en)` im Code statt strings.xml (weniger Doppelpflege).
 - **Commit**: 10a–10e wurden verzahnt entwickelt (gemeinsame Dateien); daher ein Commit für Phase 10 statt fünf, die einzeln nicht bauen würden.
+
+## Phase 11 und Nachträge (14.12.2026)
+- **Ein Repo**: Handy-App liegt auf Pauls Wunsch als Modul `handy/` im NeoKit-Repo (privat auf GitHub: powl999/autokit-neu); sie nutzt `:protocol` direkt. APKs beider Apps hängen an GitHub-Releases, damit sie nicht verloren gehen.
+- **Transport**: RFCOMM, Radio = Server, Handy = Client (Begründung und Alternativen in `transport.md`), Protokoll in `bruecke-protokoll.md`.
+- **Kopplungs-Code**: Fehlversuche zählen über Verbindungen hinweg (`Pairing`-Zustand im Radio), nach 3 Fehlern neuer Code.
+- **Icon-Pack**: Option (a) – einmaliger Import der Pack-Icons für alle installierten Apps als PNG in NeoKit (`files/iconpack`), danach kann die Pack-App weg. Später installierte Apps: bei Linien-Packs graues/monochromes Eigen-Icon, sonst normale Kachel; Import kann jederzeit wiederholt werden, solange das Pack installiert ist. Kein Mitliefern aller ~50 000 Icons (+70 MB).
+- **Standard-Widgets**: Uhr, Mini-Player, Mini-Tacho, Wetter, Trip, Sonne, App-Verknüpfungen; neu auch „Richtung und Höhe“. In der Bearbeitung „Standard“ setzt die Anordnung zurück.
+- **Internet über Bluetooth**: keine eigene Weiterleitung in der App – Android kann das selbst (Bluetooth-Tethering am Handy, „Internetzugriff“ am Radio). Beide Apps erklären die Schritte; das Radio erkennt das Internet (validiertes Netz) und holt das Wetter dann direkt. Eine eigene Proxy-Weiterleitung über die Brücke würde nur NeoKit selbst helfen und wäre langsamer.

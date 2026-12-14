@@ -25,12 +25,21 @@ class IconPack private constructor(val pkg: String, private val res: Resources) 
     private var upon: String? = null
     private var scale = 1f
 
+    /** Line-icon pack (no back/mask/front): unmapped apps get [plainIcon]. */
+    val lineStyle get() = backs.isEmpty() && mask == null && upon == null
+
+    /** Only the pack's own drawing for this app (for the import), null = not in the pack. */
+    fun mapped(a: AppCatalog.App, px: Int): Bitmap? {
+        val name = map["${a.pkg}/${a.cls}"] ?: map.entries.firstOrNull { it.key.startsWith(a.pkg + "/") }?.value ?: return null
+        return draw(name)?.let { toBitmap(it, px) }
+    }
+
     /** Pack icon for this app, or the app's own icon dressed in the pack's back/mask/front; null = pack has neither. */
     fun render(a: AppCatalog.App, own: Drawable?, px: Int): Bitmap? {
         val name = map["${a.pkg}/${a.cls}"] ?: map.entries.firstOrNull { it.key.startsWith(a.pkg + "/") }?.value
         name?.let { n -> draw(n)?.let { d -> return toBitmap(d, px) } }
         if (own == null) return null
-        if (backs.isEmpty() && mask == null && upon == null) return plain(own, px)
+        if (backs.isEmpty() && mask == null && upon == null) return plainIcon(own, px)
         val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         val back = backs.getOrNull((a.pkg.hashCode() and 0x7fffffff) % maxOf(1, backs.size))?.let { draw(it) }
@@ -46,28 +55,6 @@ class IconPack private constructor(val pkg: String, private val res: Resources) 
         }
         c.drawBitmap(layer, 0f, 0f, null)
         upon?.let { draw(it) }?.apply { setBounds(0, 0, px, px); draw(c) }
-        return out
-    }
-
-    /**
-     * App not in a pack without back/mask (e.g. line-icon packs): the app's monochrome theme icon
-     * (Android 13+) in light grey, else its icon without colour, so it still matches the pack.
-     */
-    private fun plain(own: Drawable, px: Int): Bitmap {
-        val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-        val c = Canvas(out)
-        val mono = if (android.os.Build.VERSION.SDK_INT >= 33) (own as? android.graphics.drawable.AdaptiveIconDrawable)?.monochrome else null
-        if (mono != null) {
-            val extra = (px * 0.25f).toInt()
-            mono.mutate().setTint(0xFFE6E9F5.toInt())
-            mono.setBounds(-extra, -extra, px + extra, px + extra); mono.draw(c)
-        } else {
-            val inset = (px * 0.1f).toInt()
-            val layer = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-            own.setBounds(inset, inset, px - inset, px - inset); own.draw(Canvas(layer))
-            val grey = android.graphics.ColorMatrix().apply { setSaturation(0f) }
-            c.drawBitmap(layer, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = android.graphics.ColorMatrixColorFilter(grey) })
-        }
         return out
     }
 
@@ -139,4 +126,26 @@ class IconPack private constructor(val pkg: String, private val res: Resources) 
             return p
         }
     }
+}
+
+/**
+ * App not in a pack without back/mask (e.g. line-icon packs): the app's monochrome theme icon
+ * (Android 13+) in light grey, else its icon without colour, so it still matches the pack.
+ */
+internal fun plainIcon(own: Drawable, px: Int): Bitmap {
+    val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+    val c = Canvas(out)
+    val mono = if (android.os.Build.VERSION.SDK_INT >= 33) (own as? android.graphics.drawable.AdaptiveIconDrawable)?.monochrome else null
+    if (mono != null) {
+        val extra = (px * 0.25f).toInt()
+        mono.mutate().setTint(0xFFE6E9F5.toInt())
+        mono.setBounds(-extra, -extra, px + extra, px + extra); mono.draw(c)
+    } else {
+        val inset = (px * 0.1f).toInt()
+        val layer = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        own.setBounds(inset, inset, px - inset, px - inset); own.draw(Canvas(layer))
+        val grey = android.graphics.ColorMatrix().apply { setSaturation(0f) }
+        c.drawBitmap(layer, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = android.graphics.ColorMatrixColorFilter(grey) })
+    }
+    return out
 }
