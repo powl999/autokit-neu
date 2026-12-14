@@ -1,7 +1,7 @@
 # Handy-Brücke – Protokoll v1 (Phase 11b)
 
 Gemeinsamer Code: `protocol/src/main/kotlin/app/neokit/bridge/` (Json, Messages, Link, Session, OpenMeteo).
-Die Handy-App (`~/claude/handy-bruecke`) bekommt eine Kopie über `tools/sync-bridge.sh` – Änderungen nur hier.
+Die Handy-App (Modul `handy/` im selben Repo) nutzt diesen Code direkt über `:protocol`.
 
 ## Transport
 RFCOMM, eigene Service-UUID `6f6b2a10-5e1c-4c55-9a8e-6e656f6b6974`, Name „NeoKit-Bridge“.

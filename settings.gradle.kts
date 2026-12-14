@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "NeoKit"
-include(":protocol", ":app")
+include(":protocol", ":app", ":handy")

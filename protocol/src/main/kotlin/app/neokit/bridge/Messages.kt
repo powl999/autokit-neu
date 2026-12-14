@@ -11,7 +11,7 @@ import java.io.OutputStream
  * Phone bridge protocol, version [VERSION]. Frame = 4 byte length (big endian) + UTF-8 JSON object
  * {"v":1,"t":"type","ts":epochMs,"d":{...}}. Unknown types are ignored by the receiver, so new
  * types can be added without breaking older apps. This file is shared 1:1 with the phone app
- * (tools/sync-bridge.sh copies it; tests check the version).
+ * (module :handy uses this module directly).
  */
 object Bridge {
     const val VERSION = 1
