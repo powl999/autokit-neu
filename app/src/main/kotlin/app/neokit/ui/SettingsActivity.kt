@@ -24,6 +24,7 @@ import app.neokit.logic.AppLists
 import app.neokit.core.DeviceInfo
 import app.neokit.core.WeatherCache
 import app.neokit.core.BridgeService
+import app.neokit.core.DirectLink
 import app.neokit.link.DongleState
 import app.neokit.link.LinkService
 
@@ -82,6 +83,14 @@ class SettingsActivity : BaseActivity() {
         (nameRow.parent as android.view.View).setOnClickListener {
             ui.ask(getString(R.string.set_box_name), st.boxName) { v -> if (v.isNotEmpty()) { st.boxName = v.take(16); nameRow.text = st.boxName } }
         }
+        // without dongle: the radio's own projection app (licensed by the radio maker)
+        val zl = DirectLink.find(this, st)
+        ui.choice(c, tr("Ohne Dongle: Radio-App (ZLink)", "Without dongle: radio app (ZLink)"), listOf(
+            "off" to tr("Nicht anbieten", "Don't offer"), "button" to tr("Knopf anzeigen", "Show button"), "auto" to tr("Automatisch öffnen (1× pro Start)", "Open automatically (once per boot)")),
+            st.zlinkMode) { st.zlinkMode = it }
+        ui.row(c, tr("Gefundene App", "App found"), zl?.let { "${it.label} (${it.pkg})" } ?: tr("keine – ZLink nicht installiert", "none – ZLink not installed"))
+        ui.text(tr("NeoKit startet nur die Radio-App; Android Auto/CarPlay ohne Dongle braucht deren Lizenz, die NeoKit nicht hat.",
+            "NeoKit only starts the radio's app; Android Auto/CarPlay without dongle needs its licence, which NeoKit doesn't have."), 14f, dim = true).also { c.addView(it) }
 
         // Video
         c = ui.card(col, getString(R.string.sec_video))

@@ -19,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.neokit.R
 import app.neokit.core.AppLog
+import app.neokit.core.DirectLink
 import app.neokit.core.DeviceInfo
 import app.neokit.core.GpsMeter
 import app.neokit.core.Marks
@@ -58,7 +59,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
     private var page = 0
     private val pages by lazy { LauncherPages(this, { showPage(it) }, { askGps() }) }
     private val ticker = object : Runnable {
-        override fun run() { pages.tick(); main.postDelayed(this, 1_000) }
+        override fun run() { pages.tick(); DirectLink.onNoDongle(this@MainActivity, app.settings, DongleState.state == State.NoDongle); main.postDelayed(this, 1_000) }
     }
 
     /** Swipes between the pages; a horizontal drag takes over from sliders and lists, but never on the live picture. */
@@ -347,6 +348,11 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         val back = ui.pill(getString(R.string.btn_back_to_picture), accent = true) { menuOpen = false; updateState() }
         back.tag = "back"
         col.addView(back, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
+        val direct = ui.pill(tr("Direkt verbinden (ZLink)", "Connect directly (ZLink)"), accent = true) {
+            DirectLink.find(this, app.settings)?.let { DirectLink.open(this, it) }
+        }
+        direct.tag = "zlink"
+        col.addView(direct, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
         val retry = ui.pill(getString(R.string.btn_usb_permission)) { LinkService.instance?.restartSession("permission retry") }
         retry.tag = "retry"
         col.addView(retry, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
@@ -384,6 +390,8 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         if (DongleState.lastError.isNotEmpty() && st is State.Backoff) d.append(DongleState.lastError)
         detailText?.text = d.toString().trim()
         overlay.findViewWithTag<View>("back")?.visibility = if (streaming) View.VISIBLE else View.GONE
+        val zl = if (st == State.NoDongle && app.settings.zlinkMode != "off") DirectLink.find(this, app.settings) else null
+        overlay.findViewWithTag<TextView>("zlink")?.let { it.visibility = if (zl != null) View.VISIBLE else View.GONE; if (zl != null) it.text = tr("Direkt verbinden (${zl.label})", "Connect directly (${zl.label})") }
         overlay.findViewWithTag<View>("retry")?.visibility = if (st == State.NeedPermission) View.VISIBLE else View.GONE
         keepScreenOn(streaming && app.settings.keepScreenOn)
         val v = listOf(DongleState.videoW, DongleState.videoH, DongleState.requestedW, DongleState.requestedH)

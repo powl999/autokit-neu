@@ -127,3 +127,9 @@ Offene Punkte aus dem Auftrag, selbst entschieden. Jede Entscheidung mit Grund; 
 - Radio startet das VPN nur, wenn es kein eigenes validiertes Netz hat; prüft alle 30 s.
 - Grund statt Bluetooth-PAN: PAN wurde vom Radio-Stack abgelehnt (Schalter springt zurück), der VPN-Weg braucht nur RFCOMM.
 - Gemessen (K30 ↔ Nothing 3a Pro): 3 MB in 39 s ≈ 77 KB/s (~0,6 MBit/s), Prüfsumme identisch; HTTP-Seiten per Name und IP. Bekannt: Bei privatem DNS (DoT) kommen IPv6-Adressen durch – Apps mit IPv4-Fallback gehen, `nc` nimmt nur die erste Adresse.
+
+### Ohne Dongle: ZLink (14.12.2026)
+- NeoKit baut kein eigenes Android Auto/CarPlay ohne Dongle (bräuchte Google-/Apple-Zertifikate bzw. Apple-Auth-Chip). Stattdessen wird die vorinstallierte, vom Radiohersteller lizenzierte App (ZLink) gestartet.
+- Erkennung über den App-Namen („zlink“/„z-link“) oder Paketnamen, kein geratener fester Paketname; feste Wahl über `zlinkPkg` möglich.
+- Modi: aus / Knopf auf der Auto-Seite bei „Kein Dongle gefunden“ (Standard) / automatisch öffnen nach 10 s ohne Dongle, einmal pro Systemstart (BOOT_COUNT).
+- Getestet auf dem K30 mit den Einstellungen als Ersatz-App (Knopf, Auto-Start, kein zweites Öffnen im selben Start). Mit echtem ZLink ungetestet – auf dem Radio prüfen.
