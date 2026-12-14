@@ -80,6 +80,7 @@ class MainActivity : Activity() {
         section(col, "Funktionen")
         switch(col, "Brücke aktiv", prefs.enabled) { prefs.enabled = it; if (it) BridgeService.start(this, "Schalter") else BridgeService.stop(this) }
         switch(col, "Wetter fürs Radio abrufen (Open-Meteo)", prefs.weather) { prefs.weather = it }
+        switch(col, "Internet fürs Radio teilen (mobile Daten)", prefs.shareNet) { prefs.shareNet = it; BridgeService.instance?.answerNet() }
         switch(col, "Notfalls Handy-Standort für das Wetter (grob)", prefs.phoneLocation) {
             prefs.phoneLocation = it
             if (it && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED)
@@ -135,7 +136,9 @@ class MainActivity : Activity() {
                 append("Gekoppelt (Code): ${if (prefs.paired()) "ja" else "nein"}\n")
                 append("Letzte Nachricht: ${st?.lastType?.ifEmpty { "—" } ?: "—"}${st?.lastRxAt?.takeIf { it > 0 }?.let { " um " + f.format(Date(it)) } ?: ""}\n")
                 append("Position vom Radio: ${s?.lastPositionAt?.takeIf { it > 0 }?.let { f.format(Date(it)) } ?: "—"}\n")
-                append("Wetter: ${s?.weatherInfo ?: "—"}")
+                append("Wetter: ${s?.weatherInfo ?: "—"}\n")
+                append("Internet fürs Radio: ${when { s == null -> "—"; !prefs.shareNet -> "aus"; !s.radioWantsNet -> "Radio fragt nicht"; else -> "geteilt" }}")
+                s?.relay?.let { r -> if (r.opened.get() > 0 || r.active > 0) append(" · ${r.active} offen · ↑${r.bytesUp.get() / 1024} KB ↓${r.bytesDown.get() / 1024} KB") }
             }
             radioBtn.text = if (prefs.radioAddress.isEmpty()) "Radio wählen …" else "Radio: ${prefs.radioName}  (ändern)"
             codeRow.visibility = if (c?.needCode == true) View.VISIBLE else View.GONE

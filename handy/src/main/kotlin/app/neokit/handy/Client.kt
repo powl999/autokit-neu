@@ -31,6 +31,10 @@ class Client(private val ctx: Context, private val prefs: Prefs, private val eve
     @Volatile var needCode = false; private set
 
     val link get() = session.link
+    fun sendBin(b: ByteArray) = session.sendBin(b)
+    var onBinary: ((ByteArray) -> Unit)?
+        get() = session.onBinary
+        set(v) { session.onBinary = v }
     val ready get() = session.link?.state == BridgeLink.State.READY
 
     fun start() {

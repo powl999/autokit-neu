@@ -120,3 +120,10 @@ Offene Punkte aus dem Auftrag, selbst entschieden. Jede Entscheidung mit Grund; 
 - **Icon-Pack**: Option (a) – einmaliger Import der Pack-Icons für alle installierten Apps als PNG in NeoKit (`files/iconpack`), danach kann die Pack-App weg. Später installierte Apps: bei Linien-Packs graues/monochromes Eigen-Icon, sonst normale Kachel; Import kann jederzeit wiederholt werden, solange das Pack installiert ist. Kein Mitliefern aller ~50 000 Icons (+70 MB).
 - **Standard-Widgets**: Uhr, Mini-Player, Mini-Tacho, Wetter, Trip, Sonne, App-Verknüpfungen; neu auch „Richtung und Höhe“. In der Bearbeitung „Standard“ setzt die Anordnung zurück.
 - **Internet über Bluetooth**: keine eigene Weiterleitung in der App – Android kann das selbst (Bluetooth-Tethering am Handy, „Internetzugriff“ am Radio). Beide Apps erklären die Schritte; das Radio erkennt das Internet (validiertes Netz) und holt das Wetter dann direkt. Eine eigene Proxy-Weiterleitung über die Brücke würde nur NeoKit selbst helfen und wäre langsamer.
+
+### Internet über die Brücke (14.12.2026)
+- Radio: eigener `VpnService` (10.111.0.2/24, Route 0/0, DNS 10.111.0.1) mit eigenem Mini-IPv4-Stack (`protocol/.../net/TunStack.kt`): TCP wird lokal beendet und als Byte-Strom über Binär-Frames (`Mux`) zum Handy gereicht; DNS (UDP 53) wird als Paket weitergegeben. Kein UDP sonst, kein ICMP, kein IPv6 (AAAA-Fragen werden lokal leer beantwortet).
+- Handy: `Relay` baut die echten Verbindungen; Loopback/Any/Multicast verboten, max. 96 Ströme. Nur über die authentifizierte Brücke, nur wenn am Handy „Internet fürs Radio teilen“ an ist (Standard aus).
+- Radio startet das VPN nur, wenn es kein eigenes validiertes Netz hat; prüft alle 30 s.
+- Grund statt Bluetooth-PAN: PAN wurde vom Radio-Stack abgelehnt (Schalter springt zurück), der VPN-Weg braucht nur RFCOMM.
+- Gemessen (K30 ↔ Nothing 3a Pro): 3 MB in 39 s ≈ 77 KB/s (~0,6 MBit/s), Prüfsumme identisch; HTTP-Seiten per Name und IP. Bekannt: Bei privatem DNS (DoT) kommen IPv6-Adressen durch – Apps mit IPv4-Fallback gehen, `nc` nimmt nur die erste Adresse.

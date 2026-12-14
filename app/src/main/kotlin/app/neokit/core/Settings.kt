@@ -74,6 +74,9 @@ class Settings(ctx: Context) {
     var weatherDirect by bool(true)
     // Phase 11: phone bridge
     var bridgeEnabled by bool(false)
+    var netViaPhone by bool(false)      // internet for the radio through the bridge (VPN)
+    var zlinkMode by str("button")      // without dongle: "off", "button", "auto"
+    var zlinkPkg by str("")             // chosen direct-connection app, "" = find by name
     var bridgePhone by str("")          // MAC of the paired phone; "" = the first phone that pairs with the code
     var radioId by str("")
     var autostart by bool(true)

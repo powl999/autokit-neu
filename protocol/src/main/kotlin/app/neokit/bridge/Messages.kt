@@ -24,6 +24,8 @@ object Bridge {
         const val HELLO = "hello"; const val AUTH = "auth"; const val PAIR = "pair"; const val PAIR_OK = "pair_ok"
         const val HEARTBEAT = "heartbeat"; const val POSITION = "position"; const val WEATHER = "weather"
         const val PHONE_STATUS = "phone_status"; const val ERROR = "error"; const val PING = "ping"; const val PONG = "pong"
+        /** {"on":true|false} radio→phone asks for internet sharing; phone answers {"ok":bool,"why":".."} */
+        const val NET = "net"
     }
 }
 
@@ -51,14 +53,31 @@ object Frames {
         return b.size + 4
     }
 
+    /** Binary frame (network streams): highest bit of the length set, payload raw. */
+    class Bin(val data: ByteArray)
+    private const val BIN = 0x80000000.toInt()
+
+    fun writeBin(out: OutputStream, b: ByteArray): Int {
+        require(b.size in 1..Bridge.MAX_FRAME) { "frame size" }
+        val n = b.size or BIN
+        val h = byteArrayOf((n ushr 24).toByte(), (n ushr 16).toByte(), (n ushr 8).toByte(), n.toByte())
+        synchronized(out) { out.write(h); out.write(b); out.flush() }
+        return b.size + 4
+    }
+
     /** Blocks for one frame. Broken length → IOException (connection is rebuilt); bad JSON → null (frame dropped). */
-    fun read(inp: InputStream): Msg? {
+    fun read(inp: InputStream): Msg? = readAny(inp) as? Msg
+
+    /** Like [read], but binary frames come back as [Bin]. */
+    fun readAny(inp: InputStream): Any? {
         val d = DataInputStream(inp)
-        val len = try { d.readInt() } catch (e: EOFException) { throw IOException("closed") }
-        if (len < 2 || len > Bridge.MAX_FRAME) throw IOException("protocol error: frame length $len")
+        val raw = try { d.readInt() } catch (e: EOFException) { throw IOException("closed") }
+        val bin = raw and BIN != 0
+        val len = raw and BIN.inv()
+        if (len < (if (bin) 1 else 2) || len > Bridge.MAX_FRAME) throw IOException("protocol error: frame length $len")
         val b = ByteArray(len)
         d.readFully(b)
-        return Msg.decode(b)
+        return if (bin) Bin(b) else Msg.decode(b)
     }
 
     /** Incremental reader for tests and non-blocking sources. */

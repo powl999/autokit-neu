@@ -36,9 +36,20 @@ class LinkStats {
  */
 class Session(private val stats: LinkStats, private val now: () -> Long = System::currentTimeMillis) {
     @Volatile var link: BridgeLink? = null; private set
+    /** Binary frames (network streams); only delivered while READY. Called on the reader thread. */
+    @Volatile var onBinary: ((ByteArray) -> Unit)? = null
+    @Volatile private var out: OutputStream? = null
+
+    /** Sends a binary frame; false if not READY or the connection broke. */
+    fun sendBin(b: ByteArray): Boolean {
+        val o = out ?: return false
+        if (link?.state != BridgeLink.State.READY) return false
+        return try { stats.txBytes += Frames.writeBin(o, b); true } catch (e: IOException) { false }
+    }
 
     fun run(inp: InputStream, out: OutputStream, startedAt: Long, closeTransport: () -> Unit, build: (send: (Msg) -> Unit) -> BridgeLink) {
         val o = BufferedOutputStream(out)
+        this.out = o
         val l = build { m -> val n = Frames.write(o, m); stats.tx++; stats.txBytes += n }
         link = l
         stats.connects++
@@ -52,8 +63,15 @@ class Session(private val stats: LinkStats, private val now: () -> Long = System
             l.start()
             var prev = now()
             while (l.state != BridgeLink.State.CLOSED) {
-                val m = Frames.read(inp)
+                val any = Frames.readAny(inp)
                 val t = now()
+                if (any is Frames.Bin) {
+                    stats.lastRxAt = t; stats.rxBytes += any.data.size + 4; prev = t
+                    if (l.state == BridgeLink.State.READY) onBinary?.invoke(any.data)
+                    l.receive(null)          // counts as traffic for the timeout
+                    continue
+                }
+                val m = any as Msg?
                 if (l.state == BridgeLink.State.READY) stats.maxGapMs = maxOf(stats.maxGapMs, t - prev)
                 prev = t
                 stats.rx++; stats.lastRxAt = t
@@ -70,6 +88,7 @@ class Session(private val stats: LinkStats, private val now: () -> Long = System
             stats.readySince = 0
             ticker.interrupt()
             link = null
+            this.out = null
         }
     }
 }

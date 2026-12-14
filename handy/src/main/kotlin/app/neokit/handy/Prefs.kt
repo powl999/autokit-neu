@@ -16,6 +16,8 @@ class Prefs(ctx: Context) : SecretStore {
     var radioAddress: String get() = p.getString("radio", "") ?: ""; set(v) { p.edit().putString("radio", v).apply() }
     var radioName: String get() = p.getString("radioName", "") ?: ""; set(v) { p.edit().putString("radioName", v).apply() }
     var weather: Boolean get() = p.getBoolean("weather", true); set(v) { p.edit().putBoolean("weather", v).apply() }
+    /** Share the phone's internet with the radio over the bridge (uses mobile data). */
+    var shareNet: Boolean get() = p.getBoolean("shareNet", false); set(v) { p.edit().putBoolean("shareNet", v).apply() }
     var phoneLocation: Boolean get() = p.getBoolean("phoneLoc", false); set(v) { p.edit().putBoolean("phoneLoc", v).apply() }
     var associationId: Int get() = p.getInt("assoc", -1); set(v) { p.edit().putInt("assoc", v).apply() }
     /** Last sent weather as JSON (re-sent after a reconnect if still fresh). */

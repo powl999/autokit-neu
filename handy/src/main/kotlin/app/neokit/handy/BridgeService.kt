@@ -58,6 +58,23 @@ class BridgeService : Service() {
     private var fetchLat = Double.NaN; private var fetchLon = Double.NaN
     private var fetchedAt = 0L
     private var lastStatusAt = 0L
+    /** Makes the radio's connections (only after the radio asked and Paul allowed sharing). */
+    val relay = app.neokit.net.Relay({ b -> client.sendBin(b) }, ::dnsServers)
+    @Volatile var radioWantsNet = false; private set
+
+    private fun dnsServers(): List<java.net.InetAddress> {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return emptyList()
+        return cm.activeNetwork?.let { cm.getLinkProperties(it)?.dnsServers }.orEmpty()
+    }
+
+    /** Answer the radio's internet request with the current switch. */
+    fun answerNet() {
+        val ok = prefs.shareNet && radioWantsNet
+        client.onBinary = if (ok) relay::onFrame else null
+        if (!ok) relay.reset()
+        client.link?.sendData(Bridge.T.NET, mapOf("ok" to ok, "why" to if (prefs.shareNet) "" else "am Handy ausgeschaltet"))
+        BLog.i("Internet fürs Radio: ${if (ok) "geteilt" else "nicht geteilt"}")
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -72,7 +89,7 @@ class BridgeService : Service() {
         client = Client(this, prefs, object : BridgeLink.Events {
             override fun ready(peerId: String, peerName: String) { h.post { onReady() } }
             override fun message(m: Msg) { h.post { onMessage(m) } }
-            override fun closed(reason: String) { h.post { update() } }
+            override fun closed(reason: String) { radioWantsNet = false; client.onBinary = null; relay.reset(); h.post { update() } }
         })
         client.start()
         h.post(tick)
@@ -118,6 +135,7 @@ class BridgeService : Service() {
                 if (la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0) usePosition(la, lo, "Radio")
             }
             Bridge.T.ERROR -> BLog.i("Radio meldet: ${m.data["msg"]}")
+            Bridge.T.NET -> { radioWantsNet = m.data["on"] == true; answerNet() }
             else -> BLog.i("unbekannter Typ ignoriert: ${m.type.take(30)}")
         }
     }

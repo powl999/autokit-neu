@@ -36,6 +36,16 @@ object BridgeService {
     @Volatile var phoneStatus = ""; private set
     @Volatile var lastPositionSent = 0L; private set
     val stats = LinkStats()
+    /** Network frames from the phone go to the VPN stack while it runs. */
+    @Volatile var netHandler: ((ByteArray) -> Unit)? = null
+    @Volatile var netShared = false; private set
+    @Volatile var netInfo = "aus"; private set
+    fun sendBin(b: ByteArray) = session.sendBin(b)
+
+    /** Switch on/off at runtime (settings). */
+    fun setNet(on: Boolean) {
+        if (on) session.link?.sendData(Bridge.T.NET, mapOf("on" to true)) else { session.link?.sendData(Bridge.T.NET, mapOf("on" to false)); NetVpn.stop(ctx) }
+    }
 
     private lateinit var ctx: Context
     private lateinit var settings: Settings
@@ -137,6 +147,7 @@ object BridgeService {
         val addr = sock.remoteDevice.address
         AppLog.i("bridge", "Handy verbunden (RFCOMM)")
         state = "Handy verbunden, Anmeldung …"
+        session.onBinary = { f -> netHandler?.invoke(f) }
         session.run(sock.inputStream, sock.outputStream, t0, { sock.close() }) { send ->
             BridgeLink(BridgeLink.Role.RADIO, settings.radioId, "NeoKit " + Build.MODEL, store, send, System::currentTimeMillis, pairing = pairing, events = object : BridgeLink.Events {
                 override fun needCode(peerName: String) {
@@ -151,9 +162,11 @@ object BridgeService {
                     AppLog.i("bridge", "Sitzung bestätigt")
                     sentLat = Double.NaN
                     h?.post { sendPosition() }
+                    if (settings.netViaPhone) session.link?.sendData(Bridge.T.NET, mapOf("on" to true))
                 }
                 override fun message(m: Msg) { onMessage(m) }
                 override fun closed(reason: String) {
+                    netShared = false; NetVpn.stop(ctx)
                     connected = false
                     if (pairCode != null) pairCode = pairing.code
                     AppLog.i("bridge", "Sitzung beendet: $reason")
@@ -173,6 +186,12 @@ object BridgeService {
                 (m.data["net"] as? String)?.let { append(" · $it") }
                 (m.data["android"] as? String)?.let { append(" · Android $it") }
             }
+            Bridge.T.NET -> {
+                netShared = m.data["ok"] == true
+                netInfo = if (netShared) "Handy teilt Internet" else "Handy teilt nicht: ${m.data["why"] ?: "?"}"
+                AppLog.i("bridge", netInfo)
+                applyNet()
+            }
             else -> {}   // unknown types: ignored (newer phone app)
         }
     }
@@ -190,9 +209,28 @@ object BridgeService {
         }
     }
 
+    /** Radio's own internet (WiFi/LAN/mobile), not counting our VPN. */
+    fun ownInternet(): Boolean {
+        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+        @Suppress("DEPRECATION")
+        return cm.allNetworks.any { n ->
+            val c = cm.getNetworkCapabilities(n) ?: return@any false
+            !c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) && c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        }
+    }
+
+    /** VPN only while wanted, shared by the phone and the radio has no internet of its own. */
+    private fun applyNet() {
+        val want = netShared && settings.netViaPhone && !ownInternet()
+        if (want && !NetVpn.running) NetVpn.start(ctx)
+        if (!want && NetVpn.running) NetVpn.stop(ctx)
+        if (netShared && settings.netViaPhone && !want) netInfo = "Radio hat eigenes Internet – Handy nicht nötig"
+        else if (netShared) netInfo = "Handy teilt Internet"
+    }
+
     private val tick = object : Runnable {
         override fun run() {
-            if (connected) { sendPosition(); session.link?.ping() }
+            if (connected) { sendPosition(); session.link?.ping(); applyNet() }
             h?.postDelayed(this, 30_000)
         }
     }

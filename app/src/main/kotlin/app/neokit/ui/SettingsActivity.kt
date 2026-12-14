@@ -17,6 +17,7 @@ import app.neokit.core.AppLog
 import app.neokit.core.AppCatalog
 import app.neokit.core.IconPack
 import app.neokit.core.IconImport
+import app.neokit.core.NetVpn
 import android.view.View
 import app.neokit.core.ObdManager
 import app.neokit.logic.AppLists
@@ -44,6 +45,7 @@ class SettingsActivity : BaseActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 41) { if (resultCode == RESULT_OK) BridgeService.setNet(true); rerender(); return }
         if (requestCode == REQ_WALLPAPER && resultCode == RESULT_OK) data?.data?.let { u ->
             runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             app.settings.wallpaperUri = u.toString()
@@ -277,6 +279,15 @@ class SettingsActivity : BaseActivity() {
                 override fun onViewDetachedFromWindow(v: View) { v.removeCallbacks(upd); v.tag = "done" }
             })
             ui.row(c, "Bluetooth", BridgeService.capabilities(this))
+            ui.switch(c, tr("Internet über das Handy (Brücke)", "Internet through the phone (bridge)"), st.netViaPhone,
+                tr("Alle Apps am Radio gehen über Bluetooth ins Internet des Handys (VPN, gemessen ca. 0,6 MBit/s, mobile Daten). Nur wenn das Radio kein eigenes Internet hat. Am Handy „Internet fürs Radio teilen“ einschalten.",
+                    "All radio apps use the phone's internet via Bluetooth (VPN, measured ~0.6 Mbit/s, mobile data). Only when the radio has no internet of its own.")) { on ->
+                st.netViaPhone = on
+                if (on) NetVpn.consent(this)?.let { startActivityForResult(it, 41) }
+                BridgeService.setNet(on)
+            }
+            ui.row(c, tr("Internet über Handy", "Internet via phone"), NetVpn.info + " · " + BridgeService.netInfo +
+                (NetVpn.stack?.let { " · ${it.flowCount} Verbindungen" } ?: ""))
             ui.button(c, tr("Internet vom Handy über Bluetooth …", "Internet from the phone via Bluetooth …")) {
                 android.app.AlertDialog.Builder(this).setTitle(tr("Internet über Bluetooth (Tethering)", "Internet via Bluetooth tethering"))
                     .setMessage(tr("Android kann das selbst, NeoKit muss dafür nichts weiterleiten:\n\n" +
