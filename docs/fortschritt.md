@@ -196,3 +196,21 @@ Weitere Ergebnisse am K30:
 4. Widgets: Mini-Player-Freigabe erteilen (Hinweis antippen) und prüfen, ob Titel/Cover erscheinen.
 
 **Kaufen (für OBD2):** ein ELM327-Adapter mit **echtem ELM327-Chip oder guter Kopie (v1.5/v2.x)**. Bluetooth Classic (SPP) bevorzugt, weil das Radio dafür keine WLAN-Verbindung aufgeben muss; WLAN-Adapter (192.168.0.10:35000) gehen auch, belegen aber das WLAN des Radios. Sehr billige „v2.1“-Klone melden oft falsche Protokolle – im Zweifel ein Markengerät (z. B. mit PIC18F25K80). Der Golf 6 spricht CAN (ISO 15765-4), das kann jeder ELM327.
+
+## Phase 11 – Handy-Brücke (Stand 14.12.2026)
+
+| Teil | Stand | Getestet |
+|---|---|---|
+| Protokoll (JSON-Frames, HMAC-Kopplung, Zustände) | fertig, `protocol/` | 97 Unit-Tests grün |
+| RFCOMM-Transport Radio ↔ Handy | fertig | K30 ↔ Nothing 3a Pro: Kopplung, RTT 36/115/203 ms, Reconnect 1,2 s ohne Code, 10:38 min stabil |
+| Wetter vom Handy (Open-Meteo) | fertig | nur Testdaten am Tablet angekommen; echter Abruf vom Handy **ungetestet** |
+| Auto-Start am Handy (CDM/FGS) | fertig | **ungetestet** (braucht echtes Ein-/Aussteigen) |
+| Internet fürs Radio über die Brücke (VPN + Relay) | fertig | K30 ohne WLAN: HTTP per Name/IP, 3 MB in 39 s (~0,6 MBit/s), Prüfsumme gleich; VPN geht bei WLAN automatisch aus |
+| ZLink ohne Dongle (Knopf/Autostart) | fertig | nur mit Ersatz-App am K30; echtes ZLink **ungetestet** |
+| Bluetooth-Tethering (PAN) | Anleitung | am Testgerät lehnt der Stack ab (Schalter springt zurück) → durch VPN-Weg ersetzt |
+
+Am Radio zu prüfen (Paul):
+- Einstellungen › Handy-Brücke › „Bluetooth“: zeigt das MT8163-Radio einen nutzbaren Bluetooth-Adapter für Apps? Wenn nicht, geht die Brücke dort nicht.
+- „Internet über das Handy“: einmalige VPN-Freigabe bestätigen; am Handy „Internet fürs Radio teilen“ an.
+- Ist ZLink installiert und wird es unter „Ohne Dongle: Radio-App“ gefunden?
+- Akkuverbrauch am Handy über eine längere Fahrt (in 10 min nicht messbar).
