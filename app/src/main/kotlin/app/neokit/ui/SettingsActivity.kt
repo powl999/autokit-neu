@@ -24,6 +24,7 @@ import app.neokit.logic.AppLists
 import app.neokit.core.DeviceInfo
 import app.neokit.core.WeatherCache
 import app.neokit.core.BridgeService
+import app.neokit.core.BtPick
 import app.neokit.core.DirectLink
 import app.neokit.link.DongleState
 import app.neokit.link.LinkService
@@ -44,8 +45,18 @@ class SettingsActivity : BaseActivity() {
     }
 
     @Deprecated("Deprecated in Java")
+    private fun obdPicked(addr: String) {
+        val st = app.settings
+        st.obdAddress = addr
+        AppLog.i("obd", "Adapter gewählt")
+        // pairing may still run (PIN dialog): start once it is bonded, ObdManager retries anyway
+        if (st.obdEnabled) ObdManager.start()
+        window.decorView.postDelayed({ rerender() }, 1500)
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 42) { if (resultCode == RESULT_OK) BtPick.result(this, data)?.let { obdPicked(it) }; return }
         if (requestCode == 41) { if (resultCode == RESULT_OK) BridgeService.setNet(true); rerender(); return }
         if (requestCode == REQ_WALLPAPER && resultCode == RESULT_OK) data?.data?.let { u ->
             runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -242,6 +253,12 @@ class SettingsActivity : BaseActivity() {
             ui.choice(c, tr("Adapter (in Android gekoppelt)", "Adapter (paired in Android)"), listOf("" to "—") + bonded, st.obdAddress) {
                 st.obdAddress = it; if (st.obdEnabled) ObdManager.start()
             }
+            ui.button(c, tr("Adapter suchen und koppeln …", "Find and pair adapter …")) {
+                if (Build.VERSION.SDK_INT >= 31 && !ObdManager.hasBtPermission(this)) { requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 31); return@button }
+                BtPick.start(this, 42) { addr -> if (addr != null) obdPicked(addr) }
+            }
+            c.addView(ui.text(tr("Zündung an, Adapter im OBD-Stecker. Name meist „OBDII“, „V-LINK“ oder „Vgate“; PIN meist 1234 oder 0000.",
+                "Ignition on, adapter plugged in. Usually named OBDII / V-LINK / Vgate; PIN usually 1234 or 0000."), 14f, dim = true))
             ui.button(c, tr("Bluetooth-Einstellungen öffnen", "Open Bluetooth settings")) { startActivity(Intent(SysSettings.ACTION_BLUETOOTH_SETTINGS)) }
         }
         if (st.obdTransport == "wifi") {

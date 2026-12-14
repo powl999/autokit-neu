@@ -133,3 +133,6 @@ Offene Punkte aus dem Auftrag, selbst entschieden. Jede Entscheidung mit Grund; 
 - Erkennung über den App-Namen („zlink“/„z-link“) oder Paketnamen, kein geratener fester Paketname; feste Wahl über `zlinkPkg` möglich.
 - Modi: aus / Knopf auf der Auto-Seite bei „Kein Dongle gefunden“ (Standard) / automatisch öffnen nach 10 s ohne Dongle, einmal pro Systemstart (BOOT_COUNT).
 - Getestet auf dem K30 mit den Einstellungen als Ersatz-App (Knopf, Auto-Start, kein zweites Öffnen im selben Start). Mit echtem ZLink ungetestet – auf dem Radio prüfen.
+
+### OBD-Adapter koppeln ohne Radio-BT-Einstellungen (14.12.2026)
+- Paul: die Bluetooth-Einstellungen des Radios (CarBT) koppeln den ELM327 nicht. Neu: „Adapter suchen und koppeln …“ öffnet die System-Geräteauswahl (Companion Device Manager, „Gerät auswählen“), danach `createBond()` mit System-PIN-Dialog. Ohne CDM: klassischer AOSP-Gerätepicker. Auf dem Gerät **ungetestet**.
