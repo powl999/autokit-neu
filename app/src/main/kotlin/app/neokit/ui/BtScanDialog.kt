@@ -14,6 +14,8 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings as SysSettings
 import android.widget.ArrayAdapter
 import app.neokit.core.AppLog
@@ -117,14 +119,53 @@ object BtScanDialog {
     @SuppressLint("MissingPermission")
     private fun pick(act: Activity, ad: BluetoothAdapter, it: Item, onPicked: (String) -> Unit) {
         onPicked(it.address)
-        if (it.paired) return
-        runCatching {
-            val d = ad.getRemoteDevice(it.address)
-            if (d.bondState == BluetoothDevice.BOND_NONE) {
-                AppLog.i("obd", "Kopple Adapter")
-                d.createBond()
+        val d = runCatching { ad.getRemoteDevice(it.address) }.getOrNull() ?: return
+        when (d.bondState) {
+            BluetoothDevice.BOND_BONDED -> {
+                AppLog.i("obd", "Adapter ${it.address} ist bereits gekoppelt – nichts zu tun")
             }
-        }.onFailure { e -> AppLog.i("obd", "Koppeln fehlgeschlagen: ${e.javaClass.simpleName}") }
+            BluetoothDevice.BOND_BONDING -> {
+                // Koppeln läuft schon (z. B. vom Handy aus gestartet): nur Beobachten.
+                AppLog.i("obd", "Adapter ${it.address} koppelt bereits – warte auf Ergebnis")
+                observeBond(act, it.address)
+            }
+            else -> {
+                val started = runCatching { d.createBond() }.getOrDefault(false)
+                AppLog.i("obd", if (started) "Kopple Adapter ${it.address}" else "Koppeln abgelehnt ${it.address}")
+                observeBond(act, it.address)
+                if (!started) staleHint(act, it.address)
+            }
+        }
+    }
+
+    /**
+     * Logs the bond transitions so the next test run has truth in the log (Paul exports logs):
+     * pairing started, bonded, or declined. Removed after the result or after 90 s.
+     */
+    private fun observeBond(act: Activity, address: String) {
+        val app = act.applicationContext
+        val rx = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                val d = i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) ?: return
+                if (!d.address.equals(address, true)) return
+                val st = i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
+                AppLog.i("obd", "Koppelstatus ${d.address}: " + when (st) {
+                    BluetoothDevice.BOND_BONDING -> "bonding"
+                    BluetoothDevice.BOND_BONDED -> "gekopplet"
+                    else -> "nicht gekoppelt"
+                })
+                if (st == BluetoothDevice.BOND_BONDED || st == BluetoothDevice.BOND_NONE) runCatching { app.unregisterReceiver(this) }
+            }
+        }
+        runCatching { app.registerReceiver(rx, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)) }
+        Handler(Looper.getMainLooper()).postDelayed({ runCatching { app.unregisterReceiver(rx) } }, 90_000)
+    }
+
+    /** Was the adapter decline the pairing attempt? Almost always an old or foreign bond key. */
+    private fun staleHint(act: Activity, address: String) {
+        info(act, act.tr("Koppeln abgelehnt", "Pairing declined"),
+            act.tr("Der Adapter hat den Koppelversuch abgelehnt oder blockt ihn. Häufige Ursachen: er ist noch an einem anderen Gerät gekoppelt (z. B. dem Handy) – dort entkoppeln – oder er hat einen alten Schlüssel von früher. Entkoppeln geht in den Android-Bluetooth-Einstellungen; danach hier erneut versuchen.",
+                "The adapter declined or blocks the pairing attempt. Common causes: it is still paired with another device (e.g. the phone) – unpair there – or it holds an old key from before. Unpairing works in the Android Bluetooth settings; then try again here."))
     }
 
     private fun info(act: Activity, title: String, msg: String) {
