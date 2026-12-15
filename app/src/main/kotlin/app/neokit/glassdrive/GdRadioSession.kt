@@ -65,6 +65,8 @@ class GdRadioSession(
     private val touchSent = ConcurrentHashMap<Int, Long>()
     private val touchKind = ConcurrentHashMap<Int, Int>()
     @Volatile var open = true; private set
+    /** Handshake done: before that, touches, keys and controls must not reach the phone (it expects AUTH first). */
+    @Volatile var ready = false; private set
     val kind get() = conn.kind
     val detail get() = conn.detail
 
@@ -74,6 +76,7 @@ class GdRadioSession(
             handshake()
             stats.connectedAt = SystemClock.elapsedRealtime()
             out.scheduleWithFixedDelay({ send(GdWire.PING, Ping.encode(SystemClock.elapsedRealtime())) }, 0, 1, TimeUnit.SECONDS)
+            ready = true
             listener.onReady(this)
             while (open) dispatch(reader.read())
         } catch (e: EOFException) {
@@ -147,7 +150,7 @@ class GdRadioSession(
     fun sendControl(vararg pairs: Pair<String, Any?>) = send(GdWire.CONTROL, Kv.encode(*pairs))
 
     private fun send(type: Int, payload: ByteArray) {
-        if (!open) return
+        if (!open || !ready) return
         runCatching { out.execute { runCatching { writer.write(type, payload) }.onFailure { if (open) close() } } }
     }
 

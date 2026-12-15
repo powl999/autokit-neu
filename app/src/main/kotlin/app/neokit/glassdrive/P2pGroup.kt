@@ -51,7 +51,7 @@ class P2pGroup(private val ctx: Context, private val onChange: (String) -> Unit)
 
     val supported get() = mgr != null && Build.VERSION.SDK_INT >= 29
 
-    /** band: 0 = auto, 1 = 2.4 GHz, 2 = 5 GHz. */
+    /** band: 0 = auto, 1 = 2.4 GHz, 2 = 5 GHz, >= 2400 = fixed frequency in MHz. */
     @SuppressLint("MissingPermission")
     fun start(code: String, band: Int) {
         if (!supported) { set("nicht möglich (Android ${Build.VERSION.RELEASE})"); return }
@@ -75,12 +75,15 @@ class P2pGroup(private val ctx: Context, private val onChange: (String) -> Unit)
     private fun create() {
         val (code, band) = wanted ?: return
         val ch = channel ?: return
-        val cfg = WifiP2pConfig.Builder()
+        val b = WifiP2pConfig.Builder()
             .setNetworkName(PairCode.networkName(code))
             .setPassphrase(PairCode.passphrase(code))
-            .setGroupOperatingBand(when (band) { 1 -> WifiP2pConfig.GROUP_OWNER_BAND_2GHZ; 2 -> WifiP2pConfig.GROUP_OWNER_BAND_5GHZ; else -> WifiP2pConfig.GROUP_OWNER_BAND_AUTO })
             .enablePersistentMode(false)
-            .build()
+        // band 0/1/2 = auto/2.4/5 GHz; a value >= 2400 is a fixed channel frequency in MHz (tests:
+        // put the group on the phone's Wi-Fi channel so the phone does not have to hop channels)
+        if (band >= 2400) b.setGroupOperatingFrequency(band)
+        else b.setGroupOperatingBand(when (band) { 1 -> WifiP2pConfig.GROUP_OWNER_BAND_2GHZ; 2 -> WifiP2pConfig.GROUP_OWNER_BAND_5GHZ; else -> WifiP2pConfig.GROUP_OWNER_BAND_AUTO })
+        val cfg = b.build()
         set("startet …")
         creating = true
         try {

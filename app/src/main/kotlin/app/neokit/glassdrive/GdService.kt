@@ -76,8 +76,22 @@ class GdService : Service(), GdRadioSession.Listener {
 
     // ------------------------------------------------------------------ server
 
+    /** Wi-Fi without power save while GlassDrive runs: buffered packets cost a touch answer hundreds of ms. */
+    private var wifiLocks: List<android.net.wifi.WifiManager.WifiLock> = emptyList()
+
+    private fun holdWifi() {
+        val wm = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java) ?: return
+        wifiLocks = runCatching {
+            @Suppress("DEPRECATION")
+            listOf(android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY, android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF).map { mode ->
+                wm.createWifiLock(mode, "NeoKit:glassdrive-$mode").apply { setReferenceCounted(false); acquire() }
+            }
+        }.getOrDefault(emptyList())
+    }
+
     private fun startServer() {
         running = true
+        holdWifi()
         val s = app.settings
         if (s.gdCode.isEmpty()) s.gdCode = PairCode.generate()
         setState(State.WAITING, "wartet auf das Handy")
@@ -291,6 +305,7 @@ class GdService : Service(), GdRadioSession.Listener {
 
     override fun onDestroy() {
         running = false
+        wifiLocks.forEach { runCatching { it.release() } }; wifiLocks = emptyList()
         runCatching { server?.close() }
         session?.close()
         synchronized(decoderLock) { decoder?.release(); decoder = null }
