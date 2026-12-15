@@ -53,6 +53,12 @@ class GdStats {
     private val inBytes = ArrayDeque<Pair<Long, Int>>()
     @Volatile private var lastShownMs = 0L
     @Volatile var fingerDown = false
+    // a gap counts only if the finger moved before this frame and before the previous one:
+    // idle repeats (every 100 ms on a still screen) and taps are not stutter
+    @Volatile private var movedSinceShown = false
+    private var movedBeforePrev = false
+
+    fun moved() { movedSinceShown = true }
 
     @Synchronized fun onFrameIn(bytes: Int) {
         val now = SystemClock.elapsedRealtime()
@@ -64,11 +70,14 @@ class GdStats {
     @Synchronized fun onShown() {
         val now = SystemClock.elapsedRealtime()
         framesShown++
-        if (fingerDown && lastShownMs > 0) {
+        val moved = movedSinceShown
+        if (fingerDown && moved && movedBeforePrev && lastShownMs > 0) {
             val g = (now - lastShownMs).toDouble()
             gaps.add(g)
             if (g > 70) stutters++
         }
+        movedBeforePrev = moved && fingerDown
+        movedSinceShown = false
         lastShownMs = now
         shownTimes.addLast(now)
         while (shownTimes.isNotEmpty() && now - shownTimes.first() > 1_000) shownTimes.removeFirst()

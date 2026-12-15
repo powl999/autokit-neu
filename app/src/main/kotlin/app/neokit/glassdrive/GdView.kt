@@ -73,6 +73,7 @@ class GdView(ctx: Context, private val onEdgePull: () -> Unit) : FrameLayout(ctx
             else -> return
         }
         svc.stats.fingerDown = action != Touch.UP && action != Touch.CANCEL
+        if (action == Touch.MOVE) svc.stats.moved()
         sess.sendTouch(action, e.actionIndex, ids.copyOf(n), xs.copyOf(n), ys.copyOf(n))
     }
 }
