@@ -18,6 +18,7 @@ import android.view.Surface
 import app.neokit.NeoKitApp
 import app.neokit.R
 import app.neokit.core.AppLog
+import app.neokit.core.Marks
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.SocketException
@@ -101,6 +102,8 @@ class GdService : Service(), GdRadioSession.Listener {
         val s = app.settings
         if (s.gdCode.isEmpty()) s.gdCode = PairCode.generate()
         setState(State.WAITING, "wartet auf das Handy")
+        // 12g: from here the clock runs to the first picture on screen ("ignition -> picture").
+        Marks.mark(Marks.M.GD_SERVER_UP)
         if (s.gdP2p) group = P2pGroup(this) { notifyListeners() }.also { it.start(s.gdCode, s.gdBand) }
         thread(name = "gd-server", isDaemon = true) { acceptLoop() }
         // cable: phone on the radio's USB port (only while this service runs = GlassDrive mode)
@@ -145,6 +148,7 @@ class GdService : Service(), GdRadioSession.Listener {
     fun runSession(conn: GdConn) {
         val s = app.settings
         stats.reset()
+        Marks.resetGlassDrive()   // a reconnect measures its own handshake -> picture again
         setState(State.HANDSHAKE, "${conn.kind}: Anmeldung")
         val sess = GdRadioSession(conn, s.gdCode.ifEmpty { null }, currentProfile(), radioName(), radioExtra(), stats, this)
         session = sess
@@ -228,6 +232,13 @@ class GdService : Service(), GdRadioSession.Listener {
 
     private fun onShown(ack: Int, decodeMs: Double) {
         stats.onShown()
+        // 12g: the first decoded frame is "the picture is up" — the end of ignition -> first picture.
+        if (stats.framesShown == 1L) {
+            Marks.mark(Marks.M.GD_FIRST_PICTURE)
+            val p = Marks.get(Marks.M.PROCESS_START); val s = Marks.get(Marks.M.GD_SERVER_UP)
+            AppLog.i("gd", "erstes Bild: ${Marks.get(Marks.M.GD_FIRST_PICTURE) - p} ms ab Prozessstart" +
+                (if (s >= 0) ", ${Marks.get(Marks.M.GD_FIRST_PICTURE) - s} ms ab Empfänger" else ""))
+        }
         stats.decode.add(decodeMs)
         if (ack != 0) session?.acked(ack)
         if (state != State.STREAMING) setState(State.STREAMING, session?.kind ?: "")

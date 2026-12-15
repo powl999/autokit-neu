@@ -2,6 +2,7 @@ package app.neokit.glassdrive
 
 import android.os.SystemClock
 import app.neokit.core.AppLog
+import app.neokit.core.Marks
 import java.io.BufferedInputStream
 import java.io.EOFException
 import java.io.InputStream
@@ -106,6 +107,7 @@ class GdRadioSession(
             throw GdProtocolException(if (err == "code") "falscher Kopplungscode am Handy" else "Handy abgelehnt: $err")
         }
         stats.phone = ph - "mac" - "nonce"
+        Marks.mark(Marks.M.GD_HANDSHAKE)
         AppLog.i("gd", "phone ${ph["maker"]} ${ph["name"]} Android ${ph["android"]} over ${conn.kind} ${conn.detail}")
     }
 

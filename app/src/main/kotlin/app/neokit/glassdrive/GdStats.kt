@@ -1,6 +1,7 @@
 package app.neokit.glassdrive
 
 import android.os.SystemClock
+import app.neokit.core.Marks
 
 /** Rolling samples with median / percentile. Thread safe. */
 class GdSamples(private val capacity: Int = 300) {
@@ -105,8 +106,13 @@ class GdStats {
     /** Lines for the diagnostics overlay and the log. */
     fun summary(): List<String> {
         fun f(v: Double) = if (v.isNaN()) "–" else "%.0f".format(v)
+        // 12g: ignition -> first picture, measured on the radio's own clock (Marks).
+        val start = Marks.get(Marks.M.PROCESS_START)
+        val pic = Marks.get(Marks.M.GD_FIRST_PICTURE)
+        val up = if (start >= 0 && pic >= 0) "${pic - start} ms ab Prozessstart" else "–"
         return listOf(
             "Bild: ${fps()} fps, ${kbps()} kbit/s, ${framesShown} Bilder, erstes Bild nach ${if (firstFrameMs > 0) "$firstFrameMs ms" else "–"}",
+            "Erstbild gesamt: $up (Prozessstart → erster Bild)",
             "Touch→Bild: Median ${f(latency.median())} ms, p90 ${f(latency.percentile(90.0))} ms (n=${latency.count()}) · Ziehen ${f(moveLatency.median())} ms",
             "Dekodieren: Median ${f(decode.median())} ms · Ping ${f(rtt.median())} ms",
             "Wischen: Lücke p95 ${f(gaps.percentile(95.0))} ms, Ruckler (>70 ms) $stutters",

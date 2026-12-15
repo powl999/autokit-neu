@@ -12,6 +12,9 @@ object Marks {
     enum class M {
         PROCESS_START, APP_CREATE, ACTIVITY_VISIBLE, SERVICE_START, DONGLE_FOUND, PERMISSION, USB_OPEN,
         INIT_SENT, FIRST_MESSAGE, PHONE_PLUGGED, FIRST_VIDEO, FIRST_FRAME,
+        // GlassDrive (12g): the phone streams its own picture, so "ignition -> first picture" is
+        // measured from process start through the receiver's handshake to the decoded frame.
+        GD_SERVER_UP, GD_HANDSHAKE, GD_FIRST_PICTURE,
     }
 
     private val t = LongArray(M.values().size) { -1 }
@@ -29,6 +32,11 @@ object Marks {
     /** New connection attempt: keep process/app/activity marks, clear the rest. */
     fun resetSession() {
         for (m in M.values()) if (m.ordinal >= M.SERVICE_START.ordinal + 1) t[m.ordinal] = -1
+    }
+
+    /** GlassDrive reconnect: keep everything up to the receiver being up, clear the handshake and picture. */
+    fun resetGlassDrive() {
+        for (m in M.values()) if (m.ordinal >= M.GD_SERVER_UP.ordinal + 1) t[m.ordinal] = -1
     }
 
     fun get(m: M) = t[m.ordinal]
