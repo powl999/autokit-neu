@@ -45,6 +45,14 @@ class SettingsActivity : BaseActivity() {
     }
 
     @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == BtScanDialog.REQ) {
+            if (BtScanDialog.missing(this).isEmpty()) BtScanDialog.open(this) { obdPicked(it) }
+            else ui.confirm(tr("Berechtigung fehlt", "Permission missing"), tr("Ohne diese Berechtigung kann NeoKit nicht nach dem Adapter suchen. Alternative: Android-Geräteauswahl.", "Without it NeoKit can't search. Alternative: Android device chooser.")) {}
+        } else rerender()
+    }
+
     private fun obdPicked(addr: String) {
         val st = app.settings
         st.obdAddress = addr
@@ -253,7 +261,8 @@ class SettingsActivity : BaseActivity() {
             ui.choice(c, tr("Adapter (in Android gekoppelt)", "Adapter (paired in Android)"), listOf("" to "—") + bonded, st.obdAddress) {
                 st.obdAddress = it; if (st.obdEnabled) ObdManager.start()
             }
-            ui.button(c, tr("Adapter suchen und koppeln …", "Find and pair adapter …")) {
+            ui.button(c, tr("Adapter suchen und koppeln …", "Find and pair adapter …"), accent = true) { BtScanDialog.open(this) { obdPicked(it) } }
+            ui.button(c, tr("Android-Geräteauswahl (Alternative)", "Android device chooser (alternative)")) {
                 if (Build.VERSION.SDK_INT >= 31 && !ObdManager.hasBtPermission(this)) { requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 31); return@button }
                 BtPick.start(this, 42) { addr -> if (addr != null) obdPicked(addr) }
             }

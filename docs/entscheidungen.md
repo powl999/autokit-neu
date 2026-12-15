@@ -136,3 +136,4 @@ Offene Punkte aus dem Auftrag, selbst entschieden. Jede Entscheidung mit Grund; 
 
 ### OBD-Adapter koppeln ohne Radio-BT-Einstellungen (14.12.2026)
 - Paul: die Bluetooth-Einstellungen des Radios (CarBT) koppeln den ELM327 nicht. Neu: „Adapter suchen und koppeln …“ öffnet die System-Geräteauswahl (Companion Device Manager, „Gerät auswählen“), danach `createBond()` mit System-PIN-Dialog. Ohne CDM: klassischer AOSP-Gerätepicker. Auf dem Gerät **ungetestet**.
+- (15.12.) Eigene Adapter-Suche wie OBD-Apps (Car Scanner): `BtScanDialog` mit `startDiscovery()`, Liste gekoppelt + gefunden, OBD-Namen oben (★), Koppeln per `createBond()`. Android < 12: Standort-Berechtigung + Standort an (Android-Vorgabe für BT-Suche), ab 12: BLUETOOTH_SCAN (neverForLocation). System-Geräteauswahl bleibt als Alternative. Am K30 getestet (Liste erscheint, kein Absturz); Koppeln mit echtem ELM327 und Radio (Android 9) ungetestet.
