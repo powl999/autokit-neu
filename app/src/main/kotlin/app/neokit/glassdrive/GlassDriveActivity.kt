@@ -35,6 +35,11 @@ class GlassDriveActivity : BaseActivity() {
     private var showDiag = false
     private var unobserve: (() -> Unit)? = null
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED) GdService.instance?.usbAttached()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showDiag = intent.getBooleanExtra("diag", false)

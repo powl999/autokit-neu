@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A phone in accessory mode after GlassDrive switched it (Google accessory IDs 0x18D1:0x2D00/0x2D01).
+     Lets Android remember "always open with NeoKit", so the radio asks only once. -->
+<resources>
+    <usb-device vendor-id="6353" product-id="11520" />
+    <usb-device vendor-id="6353" product-id="11521" />
+</resources>

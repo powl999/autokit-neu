@@ -95,7 +95,14 @@
 
         <activity android:name=".glassdrive.GlassDriveActivity" android:exported="true"
             android:launchMode="singleTask" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|density"
-            android:theme="@style/Theme.NeoKit" />
+            android:theme="@style/Theme.NeoKit">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/gd_usb_filter" />
+        </activity>
         <service
             android:name=".glassdrive.GdService"
             android:exported="false"
