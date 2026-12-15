@@ -12,6 +12,8 @@ import android.os.Looper
 import android.view.KeyEvent
 import app.neokit.NeoKitApp
 import app.neokit.core.AppLog
+import app.neokit.glassdrive.GdService
+import app.neokit.glassdrive.GdWire
 import app.neokit.link.LinkService
 import app.neokit.protocol.KeyAction
 import app.neokit.protocol.KeyMap
@@ -110,6 +112,14 @@ object KeyRouter {
             KeyAction.APP_NEXT_PAGE, KeyAction.APP_PREV_PAGE -> service?.let { s ->
                 s.startActivity(Intent(s, app.neokit.ui.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                     .putExtra(app.neokit.ui.MainActivity.EXTRA_PAGE_STEP, if (action == KeyAction.APP_NEXT_PAGE) 1 else -1))
+            }
+            // 12f: the assistant key goes to the phone while GlassDrive streams — the phone's
+            // microphone listens and its audio answers (A2DP to the radio). Otherwise the old
+            // dongle path (Cmd.SIRI) stays.
+            KeyAction.VOICE -> {
+                val gd = GdService.instance
+                if (gd?.state == GdService.State.STREAMING) gd.sendKey(KeyEvent.KEYCODE_VOICE_ASSIST, GdWire.KEY_UP)
+                else action.commands.forEach { service?.sendCommand(it) }
             }
             else -> action.commands.forEach { service?.sendCommand(it) }
         }
