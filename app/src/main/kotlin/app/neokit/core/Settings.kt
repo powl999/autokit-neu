@@ -98,6 +98,17 @@ class Settings(ctx: Context) {
     var iconColors by str("")
 
     // Link
+    // GlassDrive (own phone UI streamed to the radio)
+    var gdMode by str("aa")                  // aa | glassdrive: which picture the car page shows
+    var gdCode by str("")                    // pairing code (Wi-Fi Direct passphrase + session key), made on first use
+    var gdP2p by bool(true)                  // run the Wi-Fi Direct group
+    var gdBand by int(0)                     // 0 auto, 1 = 2.4 GHz, 2 = 5 GHz
+    var gdScale by int(100)                  // % of the radio density handed to the phone (bigger = larger UI)
+    var gdDecoder by str("")                 // empty = system default
+    var gdMaxKbps by int(8000)
+    var gdLastW by int(0)
+    var gdLastH by int(0)
+
     var transport by str("usb")               // usb | bridge | mock
     var bridgePort by int(7788)
     var boxName by str("NeoKit")

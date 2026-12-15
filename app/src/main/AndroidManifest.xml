@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- prerequisite for a connectedDevice foreground service on Android 14+ (normal permission) -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <!-- GlassDrive: Wi-Fi Direct group for the phone -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" tools:targetApi="33" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- GPS speed / distance on the launcher's speed page; asked for when that page is opened -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -89,6 +93,13 @@
         <activity android:name=".ui.KeyLearnActivity" android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
 
+        <activity android:name=".glassdrive.GlassDriveActivity" android:exported="true"
+            android:launchMode="singleTask" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|density"
+            android:theme="@style/Theme.NeoKit" />
+        <service
+            android:name=".glassdrive.GdService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
         <service
             android:name=".link.LinkService"
             android:exported="false"

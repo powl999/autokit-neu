@@ -14,6 +14,11 @@ class NeoKitApp : Application() {
     lateinit var settings: Settings
         private set
 
+    fun night() = Night.isNight
+
+    /** true = moving (> 5 km/h), false = standing, null = unknown (no GPS fix). */
+    fun drivingNow(): Boolean? = GpsMeter.speedKmh.let { if (it < 0) null else it > 5f }
+
     override fun onCreate() {
         super.onCreate()
         // keep the last crash for the diagnose export (radios rarely have adb at hand)
