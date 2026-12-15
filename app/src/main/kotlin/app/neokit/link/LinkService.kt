@@ -25,6 +25,7 @@ import app.neokit.audio.AudioTrackSink
 import app.neokit.audio.MicCapture
 import app.neokit.core.AppLog
 import app.neokit.core.Marks
+import app.neokit.glassdrive.GdModes
 import app.neokit.input.KeyRouter
 import app.neokit.protocol.AudioCmd
 import app.neokit.ui.Lang
@@ -88,6 +89,19 @@ class LinkService : Service(), NativeLink.Listener {
                 AppLog.w("link", "service start refused ($reason)", e)
             }
         }
+
+        /**
+         * Stop the dongle link so it cannot pull the phone's Wi-Fi while GlassDrive streams.
+         * The service is not sticky-restarted: [onDestroy] posts Stop and drops the instance.
+         */
+        fun stop(ctx: Context) {
+            val i = Intent(ctx, LinkService::class.java).putExtra("reason", "mode")
+            try {
+                ctx.stopService(i)
+            } catch (e: Exception) {
+                AppLog.w("link", "service stop refused", e)
+            }
+        }
     }
 
     private val app get() = application as NeoKitApp
@@ -144,6 +158,12 @@ class LinkService : Service(), NativeLink.Listener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val reason = intent?.getStringExtra("reason") ?: "restart"
+        // GlassDrive mode: the dongle stays away, it would take the phone's Wi-Fi (docs/transport.md).
+        if (GdModes.glassdrive(this)) {
+            AppLog.i("link", "start skipped ($reason): GlassDrive mode")
+            stopSelf()
+            return START_NOT_STICKY
+        }
         AppLog.i("link", "start command: $reason")
         if (reason == "attach") h.post { dispatch(Event.DongleAttached) }
         return START_STICKY

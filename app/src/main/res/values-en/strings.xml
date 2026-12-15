@@ -46,6 +46,7 @@
     <string name="title_diagnose">Diagnostics</string>
     <string name="title_info">Device info</string>
     <string name="title_keys">Steering-wheel keys</string>
+    <string name="sec_glassdrive">GlassDrive</string>
     <string name="sec_connection">Connection</string>
     <string name="sec_video">Video</string>
     <string name="sec_audio">Audio</string>

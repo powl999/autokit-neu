@@ -47,6 +47,7 @@
     <string name="title_diagnose">Diagnose</string>
     <string name="title_info">Geräteinfo</string>
     <string name="title_keys">Lenkradtasten</string>
+    <string name="sec_glassdrive">GlassDrive</string>
     <string name="sec_connection">Verbindung</string>
     <string name="sec_video">Video</string>
     <string name="sec_audio">Audio</string>

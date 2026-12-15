@@ -26,6 +26,8 @@ import app.neokit.core.WeatherCache
 import app.neokit.core.BridgeService
 import app.neokit.core.BtPick
 import app.neokit.core.DirectLink
+import app.neokit.glassdrive.GdModes
+import app.neokit.logic.GdMode
 import app.neokit.link.DongleState
 import app.neokit.link.LinkService
 
@@ -84,8 +86,21 @@ class SettingsActivity : BaseActivity() {
         val st = app.settings
         val col = ui.page(getString(R.string.title_settings))
 
+        // GlassDrive: which picture runs. Only one at a time (GdModes), both pull the phone's Wi-Fi.
+        var c = ui.card(col, getString(R.string.sec_glassdrive))
+        // choice() relabels its own row; we only have to bring the radio into the new mode
+        ui.choice(c, tr("Bild", "Picture"), listOf(
+            GdMode.AA to tr("Android Auto (Dongle)", "Android Auto (dongle)"),
+            GdMode.GLASSDRIVE to tr("GlassDrive (Handy-App)", "GlassDrive (phone app)")), st.gdMode) {
+            AppLog.i("ui", "mode changed: ${GdModes.apply(this, it)}")
+        }
+        ui.text(tr("Beide gleichzeitig geht nicht: sie teilen sich das WLAN des Handys und der Funkchip " +
+            "würden ständig den Kanal wechseln. Der Schalter trennt, bevor das andere startet.",
+            "Not both at once: they share the phone's Wi-Fi and the radio chip would keep switching channels. " +
+            "The switch separates them before the other one starts."), 14f, dim = true).also { c.addView(it) }
+
         // Connection
-        var c = ui.card(col, getString(R.string.sec_connection))
+        c = ui.card(col, getString(R.string.sec_connection))
         ui.choice(c, getString(R.string.set_transport), listOf(
             "usb" to getString(R.string.tr_usb), "bridge" to getString(R.string.tr_bridge), "mock" to getString(R.string.tr_mock)),
             st.transport) { st.transport = it; restart("transport $it") }

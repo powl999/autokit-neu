@@ -99,7 +99,8 @@ class Settings(ctx: Context) {
 
     // Link
     // GlassDrive (own phone UI streamed to the radio)
-    var gdMode by str("aa")                  // aa | glassdrive: which picture the car page shows
+    /** Which picture the car page shows; see [app.neokit.logic.GdMode]. Never both at once. */
+    var gdMode by str("aa")                  // aa | glassdrive
     var gdCode by str("")                    // pairing code (Wi-Fi Direct passphrase + session key), made on first use
     var gdP2p by bool(true)                  // run the Wi-Fi Direct group
     var gdBand by int(0)                     // 0 auto, 1 = 2.4 GHz, 2 = 5 GHz

@@ -13,7 +13,9 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import app.neokit.link.LinkService
+import app.neokit.glassdrive.GdModes
+import app.neokit.logic.GdMode
+import app.neokit.core.AppLog
 import app.neokit.ui.BaseActivity
 import app.neokit.ui.Glass
 import app.neokit.ui.MainActivity
@@ -43,7 +45,7 @@ class GlassDriveActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showDiag = intent.getBooleanExtra("diag", false)
-        app.settings.gdMode = "glassdrive"
+        app.settings.gdMode = GdMode.GLASSDRIVE
         root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
         gd = GdView(this) { menuOpen = true; update() }
         root.addView(gd, FrameLayout.LayoutParams(-1, -1))
@@ -56,7 +58,8 @@ class GlassDriveActivity : BaseActivity() {
         setContentView(root)
         render()
         askPermissions()
-        GdService.start(this)
+        // only start when GlassDrive really is the wanted picture (GdModes owns that decision)
+        if (GdModes.glassdrive(this)) GdService.start(this) else GdModes.apply(this, GdMode.GLASSDRIVE)
     }
 
     override fun render() {
@@ -73,9 +76,8 @@ class GlassDriveActivity : BaseActivity() {
     }
 
     private fun switchToAa() {
-        app.settings.gdMode = "aa"
-        GdService.stop(this)
-        LinkService.start(this, "mode aa")
+        val r = GdModes.apply(this, GdMode.AA)
+        AppLog.i("gd", "switch to Android Auto: $r")
         startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, 0))
         finish()
     }

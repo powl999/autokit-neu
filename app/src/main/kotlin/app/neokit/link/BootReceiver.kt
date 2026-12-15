@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.Settings as SysSettings
 import app.neokit.NeoKitApp
 import app.neokit.core.AppLog
+import app.neokit.glassdrive.GdModes
 import app.neokit.ui.MainActivity
 
 /**
@@ -18,7 +19,9 @@ class BootReceiver : BroadcastReceiver() {
         val app = ctx.applicationContext as NeoKitApp
         AppLog.i("boot", "received ${intent.action}")
         if (!app.settings.autostart) return
-        LinkService.start(ctx, "boot")
+        // One picture only: in GlassDrive mode the dongle stays away (GdModes decides, see docs/transport.md).
+        val r = GdModes.apply(ctx, app.settings.gdMode)
+        AppLog.i("boot", "mode applied: $r")
         val canOpen = Build.VERSION.SDK_INT < 29 || SysSettings.canDrawOverlays(ctx)
         if (canOpen && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) {
             try {

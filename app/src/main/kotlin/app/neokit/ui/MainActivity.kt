@@ -24,6 +24,9 @@ import app.neokit.core.DeviceInfo
 import app.neokit.core.GpsMeter
 import app.neokit.core.Marks
 import app.neokit.core.AppCatalog
+import app.neokit.glassdrive.GdModes
+import app.neokit.glassdrive.GdService
+import app.neokit.glassdrive.GlassDriveActivity
 import app.neokit.logic.Pages
 import app.neokit.link.DongleState
 import app.neokit.link.LinkService
@@ -193,7 +196,13 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         buildRoot()
         render()
         handleIntent(intent)
-        LinkService.start(this, "activity")
+        // GlassDrive mode: this page is not the picture, the phone's stream is (GdModes owns that).
+        if (GdModes.glassdrive(this)) {
+            GdService.start(this)
+            GdService.openPage(this)
+        } else {
+            LinkService.start(this, "activity")
+        }
         askPermissions()
         appsObs = AppCatalog.observe { rebuildPage(Pages.APPS) }   // list loaded or app (un)installed
         root.postDelayed({ AppCatalog.warmUp() }, 300)
@@ -231,7 +240,8 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         }
         if (i?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
             AppLog.i("ui", "started by USB attach (permission granted by the system)")
-            LinkService.start(this, "attach")
+            // in GlassDrive mode a plugged phone is the stream cable, not the dongle
+            if (GdModes.glassdrive(this)) GdService.instance?.usbAttached() else LinkService.start(this, "attach")
         }
     }
 

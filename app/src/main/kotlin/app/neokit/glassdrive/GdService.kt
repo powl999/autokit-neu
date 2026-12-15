@@ -58,6 +58,12 @@ class GdService : Service(), GdRadioSession.Listener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
+        // Android Auto mode: the receiver stays off so it cannot take the phone's Wi-Fi.
+        if (!GdModes.glassdrive(this)) {
+            AppLog.i("gd", "service start refused: Android Auto mode")
+            stopSelf()
+            return START_NOT_STICKY
+        }
         foreground()
         if (!running) startServer()
         return START_STICKY
@@ -326,6 +332,12 @@ class GdService : Service(), GdRadioSession.Listener {
         fun start(ctx: Context) {
             runCatching { ctx.startForegroundService(Intent(ctx, GdService::class.java)) }
                 .onFailure { AppLog.w("gd", "service start refused", it) }
+        }
+
+        /** Open the receiver page (used by [GdModes] when GlassDrive becomes the wanted picture). */
+        fun openPage(ctx: Context) {
+            runCatching { ctx.startActivity(Intent(ctx, GlassDriveActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                .onFailure { AppLog.w("gd", "page could not be opened", it) }
         }
 
         fun stop(ctx: Context) {
