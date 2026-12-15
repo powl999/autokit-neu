@@ -83,7 +83,17 @@ class GdService : Service(), GdRadioSession.Listener {
         setState(State.WAITING, "wartet auf das Handy")
         if (s.gdP2p) group = P2pGroup(this) { notifyListeners() }.also { it.start(s.gdCode, s.gdBand) }
         thread(name = "gd-server", isDaemon = true) { acceptLoop() }
+        // cable: phone on the radio's USB port (only while this service runs = GlassDrive mode)
+        usbLink = GdUsb(this) { conn ->
+            session?.let { AppLog.i("gd", "USB replaces the current connection"); it.close() }
+            runSession(conn)
+        }.also { it.start() }
     }
+
+    private var usbLink: GdUsb? = null
+
+    /** Called from the USB attach intent of the main activity, so a plugged-in phone is seen at once. */
+    fun usbAttached() = usbLink?.scan()
 
     private fun acceptLoop() {
         try {
@@ -285,6 +295,7 @@ class GdService : Service(), GdRadioSession.Listener {
         session?.close()
         synchronized(decoderLock) { decoder?.release(); decoder = null }
         group?.stop()
+        usbLink?.stop()
         nsd?.let { l -> runCatching { getSystemService(NsdManager::class.java).unregisterService(l) } }
         setState(State.OFF, "")
         instance = null
