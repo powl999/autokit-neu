@@ -76,6 +76,7 @@ object Export {
     fun fullReport(act: Activity): String {
         val sb = StringBuilder()
         sb.append(DeviceInfo.text(act)).append('\n')
+        java.io.File(act.filesDir, "last-crash.txt").takeIf { it.exists() }?.let { sb.append("== Letzter Absturz ==\n").append(it.readText()).append("\n\n") }
         sb.append("== Dongle ==\n")
         sb.append("Firmware: ${DongleState.firmware}\nProdukt: ${DongleState.productType} HW: ${DongleState.hwVersion}\n")
         sb.append("USB: ${DongleState.usbInfo}\nZustand: ${DongleState.state}\nHandy: ${DongleState.phoneName} ${DongleState.phoneModel} ${DongleState.linkType}\n")

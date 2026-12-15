@@ -63,7 +63,7 @@ class ObdSession(
                 val stored = ElmParser.dtcs(cmd("03", 4000).also { e -> ElmParser.error(e)?.takeIf { it != "NO DATA" }?.let { throw IOException(it) } }, 3, can)
                 val pend = ElmParser.dtcs(cmd("07", 4000), 7, can)
                 done(stored, pend, null)
-            } catch (e: IOException) { done(null, null, e.message ?: "Fehler") }
+            } catch (e: Exception) { done(null, null, e.message ?: "Fehler") }
         }
     }
 
@@ -75,7 +75,7 @@ class ObdSession(
                 val r = cmd("04", 5000)
                 val err = ElmParser.error(r)
                 done(err == null && r.replace(" ", "").contains("44"), err ?: "ok")
-            } catch (e: IOException) { done(false, e.message ?: "Fehler") }
+            } catch (e: Exception) { done(false, e.message ?: "Fehler") }
         }
     }
 
@@ -96,7 +96,8 @@ class ObdSession(
                 poll()
             } catch (e: InterruptedException) {
                 break
-            } catch (e: IOException) {
+            } catch (e: Exception) {
+                // any failure (also SecurityException etc. from the platform) must only mean "retry", never a crash
                 lastError = e.message ?: e.javaClass.simpleName
                 listener.log("error: $lastError")
             } finally {

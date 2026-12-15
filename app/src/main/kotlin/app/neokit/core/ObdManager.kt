@@ -124,6 +124,7 @@ object ObdManager {
             val ad = ctx.getSystemService(BluetoothManager::class.java)?.adapter ?: throw IOException("kein Bluetooth")
             if (!ad.isEnabled) throw IOException("Bluetooth ist aus")
             if (mac.isEmpty()) throw IOException("kein Adapter gewählt")
+            if (!android.bluetooth.BluetoothAdapter.checkBluetoothAddress(mac)) throw IOException("ungültige Adresse")
             val dev = ad.getRemoteDevice(mac)
             val s = dev.createRfcommSocketToServiceRecord(SPP)
             runCatching { ad.cancelDiscovery() }

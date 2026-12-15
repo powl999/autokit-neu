@@ -16,6 +16,15 @@ class NeoKitApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // keep the last crash for the diagnose export (radios rarely have adb at hand)
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { th, e ->
+            runCatching {
+                val sw = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(sw))
+                java.io.File(filesDir, "last-crash.txt").writeText("${java.util.Date()} Thread ${th.name}\n" + sw.toString().take(20_000))
+            }
+            prev?.uncaughtException(th, e)
+        }
         Marks.mark(Marks.M.APP_CREATE)
         settings = Settings(this)
         Glass.accentOverride = Glass.accents.firstOrNull { it.first == settings.accent }?.second
