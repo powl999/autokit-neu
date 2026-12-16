@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import app.neokit.obd.ConnectPath
 import app.neokit.obd.ElmTimeout
 import app.neokit.obd.ElmTransport
 import app.neokit.obd.FuelModel
@@ -126,10 +127,40 @@ object ObdManager {
             if (mac.isEmpty()) throw IOException("kein Adapter gewählt")
             if (!android.bluetooth.BluetoothAdapter.checkBluetoothAddress(mac)) throw IOException("ungültige Adresse")
             val dev = ad.getRemoteDevice(mac)
-            val s = dev.createRfcommSocketToServiceRecord(SPP)
-            runCatching { ad.cancelDiscovery() }
-            s.connect()
-            sock = s; out = s.outputStream; inp = s.inputStream
+            // Gedächtnis: der einmal funktionierende Weg zuerst, dann sicher/unsicher/Kanal 1.
+            val (_, memPath) = PairMemory.recall(settings, mac)
+            val paths = buildList {
+                if (memPath != null) add(memPath)
+                ConnectPath.entries.forEach { if (it != memPath) add(it) }
+            }
+            var lastErr = ""
+            for (path in paths) {
+                runCatching { ad.cancelDiscovery() } // Pflicht: Suche beenden vor JEDEM Verbindungsaufbau
+                val s: BluetoothSocket? = when (path) {
+                    ConnectPath.SECURE -> runCatching { dev.createRfcommSocketToServiceRecord(SPP) }.getOrNull()
+                    ConnectPath.INSECURE -> runCatching { dev.createInsecureRfcommSocketToServiceRecord(SPP) }.getOrNull()
+                    // Kanal 1 ist eine versteckte Methode; fehlt sie, geht der Weg sauber vorbei.
+                    ConnectPath.CHANNEL1 -> runCatching {
+                        val m = dev.javaClass.getMethod("createRfcommSocket", Int::class.javaObjectType)
+                        m.invoke(dev, 1) as BluetoothSocket
+                    }.getOrNull()
+                }
+                if (s == null) { lastErr = "${path.label}: auf dieser ROM nicht verfügbar"; AppLog.w("obd", lastErr); continue }
+                var err: Throwable? = null
+                val t = Thread { try { s.connect() } catch (e: Throwable) { err = e } } // Zeitgrenze: connect blockiert nicht hier
+                t.isDaemon = true; t.start(); t.join(12_000)
+                if (t.isAlive) { runCatching { s.close() }; lastErr = "${path.label}: Zeitüberschreitung nach 12000 ms"; AppLog.w("obd", lastErr); continue }
+                err?.let {
+                    lastErr = "${path.label}: ${it.javaClass.simpleName}: ${it.message ?: ""}"
+                    AppLog.w("obd", "Verbindungsweg ${path.label} fehlgeschlagen: $lastErr")
+                    continue
+                }
+                sock = s; out = s.outputStream; inp = s.inputStream
+                PairMemory.remember(settings, mac, null, path.id) // den funktionierenden Weg merken
+                AppLog.i("obd", "OBD verbunden über ${path.label}")
+                return
+            }
+            throw IOException("Adapter nicht erreichbar – alle Wege fehlgeschlagen. Zuletzt: $lastErr")
         }
 
         override fun write(cmd: String) { (out ?: throw IOException("zu")).apply { write("$cmd\r".toByteArray()); flush() } }
