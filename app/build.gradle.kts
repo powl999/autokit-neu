@@ -72,4 +72,8 @@ android {
 
 dependencies {
     implementation(project(":protocol"))
+    // Geräte-Test für die Kopplungs-Automatik (echtes Bluetooth gegen den
+    // Emulator aus tools/): läuft in-process mit App-Berechtigung, ohne UI.
+    androidTestImplementation("androidx.test:runner:1.5.2")
+    androidTestImplementation("androidx.test.ext:junit:1.1.5")
 }
