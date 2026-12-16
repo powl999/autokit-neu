@@ -220,8 +220,8 @@ app.neokit.obd.BtPairDeviceTest app.neokit.test/androidx.test.runner.AndroidJUni
 
 ## 5. Was Paul am Radio tun muss (Bestätigung des Pre-Release)
 
-1. Release-APK (v0.6.5) installieren (gleicher Signaturschlüssel wie bisher → Update
-   funktioniert; Datei im GitHub-Release v0.6.5, Prüfsumme in der Release-Datei).
+1. Release-APK (v0.6.6) installieren (gleicher Signaturschlüssel wie bisher → Update
+   funktioniert; Datei im GitHub-Release v0.6.6, Prüfsumme in der Release-Datei).
 2. Zündung an, Adapter in den OBD-Stecker, Bluetooth am Radio an.
 3. NeoKit → Einstellungen → OBD2: „Bluetooth“ wählen → **„Adapter suchen und koppeln …“**.
    Erscheint der Berechtigungs-Dialog nicht: Einstellungen → Apps → NeoKit →
@@ -229,8 +229,10 @@ app.neokit.obd.BtPairDeviceTest app.neokit.test/androidx.test.runner.AndroidJUni
 4. „OBDII“/„V-LINK“/„Vgate“-Eintrag antippen. Der Automat koppelt jetzt in der App
    (PIN 1234/0000/6789 automatisch, danach „Eigene PIN eingeben“-Knopf) und verbindet
    mit Fallback-Wegen; der Status steht unter „Kopplungs-Status“ in den OBD2-Einstellungen.
-5. Schlägt die Kopplung fehl: **„Alte Kopplung löschen“** (entfernt Bond + Gedächtnis) und
-   erneut versuchen – bei „wrong code“-Dialogen ist der neue App-Weg genau dafür da.
+5. Schlägt die Kopplung fehl: **„Alte Kopplung löschen“** (entfernt Bond + Gedächtnis;
+   geht auch ohne Adapter-Auswahl und auf Radios ohne System-Bluetooth-Menü – die App
+   bietet dann alle gekoppelten Geräte zum Löschen an) und erneut versuchen – bei
+   „wrong code“-Dialogen ist der neue App-Weg genau dafür da.
 6. Log-Export: Einstellungen → „Voll-Report exportieren“ auf den USB-Stick; der
    Abschnitt „== OBD-Kopplung ==“ enthält Zustand + alle `obdpair`-Zeilen (keine
    Fahrzeugdaten). Mit dem Report kann ich die Ursache am Radio endgültig belegen und

@@ -182,8 +182,8 @@ Pauls Befund (Adapter wird gefunden, Kopplung schlägt fehl) ist dokumentiert in
 - **BlueZ-Befund am Arch-PC**: keine lokale SDP-Registrierung möglich (`/var/run/sdp` fehlt,
   L2CAP-PSM-1 tot) – der BT-Emulator (`tools/elm_bt_emu.py`) hat damit keinen SDP-Eintrag und
   testet die Fallback-Kette/Fehlerbehandlung, nicht den erfolgreichen SPP-Pfad. Der Erfolg
-  bleibt dem echten Adapter (Paul) vorbehalten → **Pre-Release-Politik**: v0.6.5 ist als
-  Pre-Release markiert, bis Paul die Kopplung am Radio bestätigt
-  (`gh release edit v0.6.5 --prerelease=false`).
+   bleibt dem echten Adapter (Paul) vorbehalten → **Pre-Release-Politik**: Releases bleiben
+   Pre-Release, bis Paul die Kopplung am Radio bestätigt (aktuell v0.6.6;
+   `gh release edit v0.6.6 --prerelease=false`).
 - **Kein AndroidX in der App**: die Geräte-Tests brauchen `androidx.test` – seitdem
   `android.useAndroidX=true` (die App selbst importiert kein AndroidX, APK unverändert).

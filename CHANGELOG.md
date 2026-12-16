@@ -3,6 +3,20 @@
 Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
 Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
 
+## [0.6.6] – 16.12.2026 (Pre-Release: wartet auf Pauls Radio-Bestätigung)
+
+**Aufräumen und Kopplung gehen jetzt ohne System-Bluetooth-Einstellungen** – Pauls
+ESSGOO-Radio hat kein Bluetooth-Menü, die alte Kopplung ließ sich dort nicht löschen.
+
+- **„Alte Kopplung löschen“**: funktioniert auch ohne gewählten Adapter – dann werden alle
+  gekoppelten Geräte zum Löschen angeboten (Auswahl-Dialog). Lässt die ROM einen Bond nicht
+  entfernen, kommt eine ehrliche Meldung mit Log-Export-Hinweis (USB-Stick); Gedächtnis und
+  Status werden auf jeden Fall geleert.
+- **„Bluetooth-Einstellungen öffnen“**: auf Radios ohne System-Menü kein Absturz mehr, sondern
+  ehrliche Meldung – Suchen, Koppeln, Löschen und Status gehen alle in dieser App.
+- **Android-Geräteauswahl (Alternative)**: gibt jetzt Rückmeldung, wenn auf dem Radio kein
+  Geräte-Picker existiert (statt Stille).
+
 ## [0.6.5] – 16.12.2026 (Pre-Release: Kopplung am Radio noch zu bestätigen)
 
 **OBD2-Kopplung über klassischen Bluetooth-ELM327 repariert.** Der Adapter wurde in der

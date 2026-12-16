@@ -232,8 +232,8 @@ aber fehl. Diagnose, alle acht Hypothesen mit Prüfergebnis und der Reproduce-We
 | Geräte-Test (`androidTest`) | fertig | läuft auf beiden Testgeräten (`am instrument`) |
 | ELM327-BT-Emulator (`tools/elm_bt_emu.py`) | fertig | Loopback-Test am PC; Grenzen dokumentiert |
 
-**Paul muss am Radio prüfen (Bestätigung des Pre-Release v0.6.5):**
-1. APK aus dem GitHub-Release v0.6.5 installieren (Prüfsumme in der Release-Datei).
+**Paul muss am Radio prüfen (Bestätigung des Pre-Release v0.6.6):**
+1. APK aus dem GitHub-Release v0.6.6 installieren (Prüfsumme in der Release-Datei).
 2. Zündung an, Adapter einstecken, Bluetooth an → Einstellungen › OBD2 › „Bluetooth“ →
    **„Adapter suchen und koppeln …“** → Adapter antippen.
 3. Erscheint kein Berechtigungs-Dialog: Einstellungen → Apps → NeoKit → Berechtigungen
@@ -242,7 +242,7 @@ aber fehl. Diagnose, alle acht Hypothesen mit Prüfergebnis und der Reproduce-We
    Bond: **„Alte Kopplung löschen“** und neu versuchen; bei fremder PIN: „Eigene PIN eingeben“.
 5. Log-Export per USB-Stick („Voll-Report exportieren“, Abschnitt „== OBD-Kopplung ==“) –
    damit ist die Ursache am Radio endgültig belegbar und der Release wird hochgestufen
-   (`gh release edit v0.6.5 --prerelease=false`).
+   (`gh release edit v0.6.6 --prerelease=false`).
 
 **Ehrliche Grenze**: Der Kopplungserfolg mit Pauls echtem Adapter und die ESSGOO-ROM-
 Eigenheiten (H1/H5) sind ohne das Radio nicht belegbar – deshalb Pre-Release. Die
