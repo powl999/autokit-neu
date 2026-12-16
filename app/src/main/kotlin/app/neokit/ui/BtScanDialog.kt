@@ -151,7 +151,8 @@ object BtScanDialog {
         when (o) {
             is PairOutcome.Success -> {
                 onPicked(o.address)
-                Toast.makeText(act, "Adapter gekoppelt und verbunden – NeoKit startet die OBD2-Lesung.", Toast.LENGTH_LONG).show()
+                val wie = if (o.pin == ObdPairFlow.NO_PIN) "verbunden" else "gekoppelt und verbunden"
+                Toast.makeText(act, "Adapter $wie – NeoKit startet die OBD2-Lesung.", Toast.LENGTH_LONG).show()
             }
             is PairOutcome.Failure -> {
                 val msg = buildString {

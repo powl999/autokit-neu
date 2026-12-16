@@ -265,8 +265,10 @@ class ObdPairFlow(
         // PIN-Reihenfolge mit Gedächtnis + eigener PIN: eigene/gespeicherte PIN steht vorn.
         val pinOrder = buildList {
             if (forcedPin != null) add(forcedPin)
-            if (rememberedPin != null && rememberedPin != forcedPin) add(rememberedPin)
-            pins.forEach { p -> if (p != forcedPin && p != rememberedPin) add(p) }
+            // "?" heißt im Gedächtnis: Adapter verbindet ohne Pairing – keine echte PIN.
+            val realPin = rememberedPin?.takeIf { it.isNotBlank() && it != NO_PIN }
+            if (realPin != null && realPin != forcedPin) add(realPin)
+            pins.forEach { p -> if (p != forcedPin && p != realPin) add(p) }
         }
         // Socket-Reihenfolge mit Gedächtnis: der gespeicherte Weg zuerst, dann die Defaults.
         val pathOrder = buildList {
@@ -292,10 +294,16 @@ class ObdPairFlow(
             var paired = false
             var pairPin: String? = null
             var lastWait = BondWait.NONE
-            if (bond0 == BondState.BONDED) {
+            // Gedächtnis sagt: dieser Adapter verbindet ohne Pairing. Im ersten Versuch
+            // die PIN-Runde (bis zu ~30 s) überspringen; scheitert das, koppeln die
+            // weiteren Versuche wieder normal.
+            val skipPair = attempt == 1 && rememberedPin == NO_PIN && forcedPin == null && bond0 != BondState.BONDED
+            if (skipPair) {
+                log("Gedächtnis: $address verbindet ohne Pairing – Kopplung übersprungen")
+            } else if (bond0 == BondState.BONDED) {
                 // Ein alter Bond steht schon – kein createBond nötig, nur den Weg prüfen.
                 paired = true
-                pairPin = rememberedPin ?: forcedPin ?: "?"
+                pairPin = rememberedPin ?: forcedPin ?: NO_PIN
                 log("Bereits gekoppelt ($address) – Kopplung übersprungen")
             } else {
                 for (pin in pinOrder) {
@@ -335,18 +343,17 @@ class ObdPairFlow(
                 }
             }
 
-            if (!paired) {
-                val reason = when {
+            // Viele ELM327-Klone nehmen SPP-Verbindungen auch ohne Bond an (so verbinden
+            // Apps wie Car Scanner). Scheitert die Kopplung, wird deshalb trotzdem
+            // verbunden; die Kopplungs-Ursache bleibt erhalten, falls auch das scheitert.
+            var pairReason: PairFailReason? = null
+            if (!paired && !skipPair) {
+                pairReason = when {
                     lastWait == BondWait.TIMEOUT && triedPins.size == 1 -> PairFailReason.PAIR_TIMEOUT
                     lastWait == BondWait.STUCK -> PairFailReason.BOND_STUCK
                     else -> PairFailReason.PIN_ALL_WRONG
                 }
-                lastFailure = fail(PairState.PAIR, reason, "Keine PIN hat den Bond hergestellt; versucht: ${triedPins.joinToString()}", triedPins.toList(), triedPaths.toList())
-                log("Kopplung fehlgeschlagen: ${reason.de}")
-                val backoff = (1000L shl (attempt - 1)).coerceAtMost(8_000)
-                log("Warte ${backoff} ms vor dem nächsten Versuch")
-                sleep(backoff)
-                continue
+                log("Kopplung fehlgeschlagen (${pairReason.de}) – Verbindung ohne Bondung wird versucht")
             }
 
             // ---- VERBINDEN mit Fallback-Wegen ----
@@ -376,7 +383,13 @@ class ObdPairFlow(
                 }
             }
             if (!connOk || usedPath == null) {
-                lastFailure = fail(PairState.CONNECT, PairFailReason.CONNECT_FAILED, "Alle Wege fehlgeschlagen: ${triedPaths.map { it.id }.joinToString()}", triedPins.toList(), triedPaths.toList())
+                val ways = triedPaths.map { it.id }.joinToString()
+                lastFailure = if (pairReason != null) {
+                    // Kopplungs-Ursache behalten: die UI bietet bei PIN_ALL_WRONG „Eigene PIN“ an.
+                    fail(PairState.PAIR, pairReason, "Keine PIN hat den Bond hergestellt; versucht: ${triedPins.joinToString()}. Verbindung ohne Bondung scheiterte ebenfalls (Wege: $ways)", triedPins.toList(), triedPaths.toList())
+                } else {
+                    fail(PairState.CONNECT, PairFailReason.CONNECT_FAILED, "Alle Wege fehlgeschlagen: $ways", triedPins.toList(), triedPaths.toList())
+                }
                 log("Verbindung fehlgeschlagen auf allen Wegen – nächster Versuch mit ev. anderem Weg")
                 val backoff = (1000L shl (attempt - 1)).coerceAtMost(8_000)
                 log("Warte ${backoff} ms vor dem nächsten Versuch")
@@ -389,8 +402,8 @@ class ObdPairFlow(
             val ver = gw.verify(address)
             log("Adapterprüfung: opened=${ver.opened}, Antwort='${ver.text ?: "(keine)"}', ${ver.ms} ms")
             if (!ver.opened || ver.text == null) {
-                lastFailure = fail(PairState.VERIFY, PairFailReason.NO_RESPONSE, "ATZ ohne Antwort – Zündung an? Bond steht aber.", triedPins.toList(), triedPaths.toList())
-                log("Adapter antwortet nicht (Zündung an?) – Bond bleibt bestehen, nächster Versuch")
+                lastFailure = fail(PairState.VERIFY, PairFailReason.NO_RESPONSE, "ATZ ohne Antwort – Zündung an? " + (if (paired) "Bond steht aber." else "Verbindung ohne Bondung stand aber."), triedPins.toList(), triedPaths.toList())
+                log("Adapter antwortet nicht (Zündung an?) – nächster Versuch")
                 val backoff = (1000L shl (attempt - 1)).coerceAtMost(8_000)
                 sleep(backoff)
                 continue
@@ -402,7 +415,8 @@ class ObdPairFlow(
             }
 
             // ---- FERTIG: Gedächtnis speichern, damit der nächste Mal denselben Weg zuerst nimmt ----
-            val pinUsed = pairPin ?: "?"
+            val pinUsed = pairPin ?: NO_PIN
+            if (!paired) log("Verbunden ohne Bondung – dieser Adapter braucht kein Pairing")
             gw.remember(address, pinUsed, usedPath)
             log("Gedächtnis gespeichert für $address: pin=$pinUsed weg=${usedPath.id}")
             go(PairState.DONE)
@@ -421,6 +435,11 @@ class ObdPairFlow(
     fun runWithPin(address: String, pin: String, name: String = "?"): PairOutcome {
         log("Lauf mit eigener PIN '$pin'")
         return run(address, name, pin)
+    }
+
+    companion object {
+        /** PIN-Platzhalter: verbunden ohne eigene Kopplung (ohne Bond oder mit altem Bond). */
+        const val NO_PIN = "?"
     }
 
     /** Zustandswechsel mit Meldung – der Status-Bildschirm hängt hier live dran. */

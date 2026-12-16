@@ -153,12 +153,16 @@ class BtPairFlowTest {
     // ---- 4. Alle PINs falsch: eigene Meldung mit allen versuchten ----
     @Test
     fun allPinsWrongEndsInOwnMessage() {
-        val gw = FakeGateway(bondWaits = ArrayDeque(listOf(BondWait.NONE, BondWait.NONE, BondWait.NONE)))
+        // Auch der Versuch ohne Bondung scheitert (3 Wege) – sonst wäre es ein Erfolg.
+        val gw = FakeGateway(bondWaits = ArrayDeque(listOf(BondWait.NONE, BondWait.NONE, BondWait.NONE)), connResults = connFails(3))
         val out = drive(gw, mutableListOf(), attempts = 1)
         val f = assertIs<PairOutcome.Failure>(out)
-        assertEquals(PairFailReason.PIN_ALL_WRONG, f.reason)
+        assertEquals(PairFailReason.PIN_ALL_WRONG, f.reason, "Kopplungs-Ursache bleibt erhalten (UI bietet eigene PIN an)")
+        assertEquals(PairState.PAIR, f.state)
         assertEquals(listOf("1234", "0000", "6789"), f.triedPins)
+        assertEquals(3, f.triedPaths.size, "Alle Wege ohne Bondung wurden versucht")
         assertTrue(f.detail.contains("1234") && f.detail.contains("6789"), "Alle versuchten PINs im Detail")
+        assertTrue(f.detail.contains("ohne Bondung"), "Detail nennt auch den Versuch ohne Bondung")
     }
 
     // ---- 5. Suche läuft noch: cancelDiscovery VOR createBond ----
@@ -175,7 +179,7 @@ class BtPairFlowTest {
     // ---- 6. Kopplung-Timeout: Aufräumen + eigene Meldung ----
     @Test
     fun bondTimeoutCleansUpAndReports() {
-        val gw = FakeGateway(bondWaits = ArrayDeque(listOf(BondWait.TIMEOUT)))
+        val gw = FakeGateway(bondWaits = ArrayDeque(listOf(BondWait.TIMEOUT)), connResults = connFails(3))
         val log = mutableListOf<String>()
         val out = drive(gw, log, attempts = 1)
         val f = assertIs<PairOutcome.Failure>(out)
@@ -187,7 +191,7 @@ class BtPairFlowTest {
     // ---- 7. Bond hängt: wird entfernt, nächste PIN ----
     @Test
     fun stuckBondIsRemovedAndReported() {
-        val gw = FakeGateway(bondWaits = ArrayDeque(listOf(BondWait.STUCK, BondWait.STUCK, BondWait.STUCK)))
+        val gw = FakeGateway(bondWaits = ArrayDeque(listOf(BondWait.STUCK, BondWait.STUCK, BondWait.STUCK)), connResults = connFails(3))
         val out = drive(gw, mutableListOf(), attempts = 1)
         val f = assertIs<PairOutcome.Failure>(out)
         assertEquals(PairFailReason.BOND_STUCK, f.reason)
@@ -273,7 +277,7 @@ class BtPairFlowTest {
             BondWait.STUCK, BondWait.NONE, BondWait.NONE, // Versuch 1: alle Pins durch
             BondWait.NONE, BondWait.NONE, BondWait.NONE,  // Versuch 2: alle Pins abgelehnt
             BondWait.BONDED,                             // Versuch 3: gekoppelt
-        )))
+        )), connResults = ArrayDeque(connFails(6) + ConnResult(true, 7, null))) // Versuch 1+2 auch ohne Bondung erfolglos
         val sleeps = mutableListOf<Long>()
         val flow = ObdPairFlow(gw, {}, attempts = 3, sleep = { sleeps += it })
         val out = flow.run(ADDR)
@@ -291,4 +295,46 @@ class BtPairFlowTest {
         assertEquals("4321", s.pin)
         assertEquals("offerPin:4321", gw.calls.firstOrNull { it.startsWith("offerPin") })
     }
+
+    // ---- 16. Adapter lehnt Pairing ab, nimmt aber SPP ohne Bond an (wie bei Car Scanner) ----
+    @Test
+    fun connectsWithoutBondWhenAdapterRefusesPairing() {
+        val gw = FakeGateway(
+            bondWaits = ArrayDeque(listOf(BondWait.NONE, BondWait.NONE, BondWait.NONE)),
+            connResults = ArrayDeque(listOf(ConnResult(false, 4, "read failed, socket might closed or timeout, read ret: -1"), ConnResult(true, 8, null))),
+        )
+        val log = mutableListOf<String>()
+        val out = drive(gw, log)
+        val s = assertIs<PairOutcome.Success>(out)
+        assertEquals(ConnectPath.INSECURE, s.path)
+        assertEquals(ObdPairFlow.NO_PIN, s.pin)
+        assertEquals("ELM327 v1.5", s.adapterSays)
+        assertTrue("remember:?/spp-insecure" in gw.calls, "Gedächtnis: Adapter ohne Pairing: ${gw.calls}")
+        assertTrue(log.any { it.contains("ohne Bondung") })
+        assertEquals(1, log.count { it.startsWith("Versuch ") }, "Erfolg schon im ersten Versuch, kein Backoff")
+    }
+
+    // ---- 17. Gedächtnis „ohne Pairing“: PIN-Runde wird übersprungen, gespeicherte PIN '?' nie angeboten ----
+    @Test
+    fun noBondMemorySkipsPairingNextRun() {
+        val gw = FakeGateway(rememberedPin = "?", rememberedPath = ConnectPath.INSECURE)
+        val out = drive(gw, mutableListOf())
+        val s = assertIs<PairOutcome.Success>(out)
+        assertEquals(ConnectPath.INSECURE, s.path)
+        assertTrue(gw.calls.none { it == "createBond" || it.startsWith("offerPin") }, "Keine Kopplung: ${gw.calls}")
+        assertEquals("connect:spp-insecure", gw.calls.firstOrNull { it.startsWith("connect:") })
+    }
+
+    // ---- 18. Gedächtnis „ohne Pairing“ veraltet: Versuch 2 koppelt wieder normal, ohne PIN '?' ----
+    @Test
+    fun staleNoBondMemoryFallsBackToPairing() {
+        val gw = FakeGateway(rememberedPin = "?", connResults = connFails(3))
+        val out = drive(gw, mutableListOf())
+        val s = assertIs<PairOutcome.Success>(out)
+        assertEquals("1234", s.pin)
+        assertEquals("offerPin:1234", gw.calls.firstOrNull { it.startsWith("offerPin") })
+        assertTrue(gw.calls.none { it == "offerPin:?" })
+    }
 }
+
+private fun connFails(n: Int) = ArrayDeque(List(n) { ConnResult(false, 3, "connect failed: ECONNREFUSED") })

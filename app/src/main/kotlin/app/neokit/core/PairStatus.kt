@@ -21,7 +21,7 @@ object PairStatus {
         when (o) {
             is PairOutcome.Success -> {
                 stateLabel = "Fertig"; detail = ""
-                lastSuccess = "${o.name} ${o.address} · PIN ${o.pin} · Weg ${o.path.label} · Verbindung ${o.connectMs} ms"
+                lastSuccess = "${o.name} ${o.address} · ${if (o.pin == app.neokit.obd.ObdPairFlow.NO_PIN) "ohne eigene Kopplung" else "PIN " + o.pin} · Weg ${o.path.label} · Verbindung ${o.connectMs} ms"
                 lastFailure = ""
                 AppLog.i("obdpair", "Status: erfolgreich – $lastSuccess")
             }
