@@ -289,24 +289,50 @@ class SettingsActivity : BaseActivity() {
             // Status-Bildschirm des Kopplungs-Automaten (live aus PairStatus):
             val stInfo = if (PairStatus.detail.isEmpty()) PairStatus.stateLabel else "${PairStatus.stateLabel} – ${PairStatus.detail.take(80)}"
             c.addView(ui.text(tr("Kopplungs-Status", "Pairing status") + ": $stInfo", 14f, dim = true))
+            // Manuelles Aufräumen: funktioniert auch ohne gewählten Adapter und auf
+            // Radios ohne System-Bluetooth-Einstellungen – dann werden alle gekoppelten
+            // Geräte zum Löschen angeboten.
+            val deleteBond: (String) -> Unit = { a ->
+                AppLog.i("obdpair", "Alte Kopplung $a wird gelöscht (manuell)")
+                val removed = AndroidBtPair.removeBond(a)
+                PairMemory.forget(st, a); PairRegistry.forget(a); PairStatus.reset()
+                val still = runCatching {
+                    @Suppress("MissingPermission")
+                    getSystemService(android.bluetooth.BluetoothManager::class.java).adapter.bondedDevices.any { it.address == a }
+                }.getOrDefault(false)
+                Toast.makeText(this, when {
+                    removed -> "Kopplung gelöscht – bitte neu koppeln."
+                    still -> "Der Bond ließ sich auf dieser ROM nicht entfernen. Bitte Log-Export (USB-Stick) machen und mitschicken."
+                    else -> "Kein Bond gefunden – Gedächtnis trotzdem geleert."
+                }, Toast.LENGTH_LONG).show()
+                rerender()
+            }
             ui.button(c, tr("Alte Kopplung löschen", "Remove old pairing")) {
                 val addr = st.obdAddress
-                if (addr.isEmpty()) Toast.makeText(this, "Kein Adapter gewählt.", Toast.LENGTH_SHORT).show()
-                else {
-                    AppLog.i("obdpair", "Alte Kopplung $addr wird gelöscht (manuell)")
-                    val removed = AndroidBtPair.removeBond(addr)
-                    PairMemory.forget(st, addr); PairRegistry.forget(addr); PairStatus.reset()
-                    Toast.makeText(this, if (removed) "Kopplung gelöscht – bitte neu koppeln." else "Kein Bond gefunden – Gedächtnis trotzdem geleert.", Toast.LENGTH_LONG).show()
-                    rerender()
+                when {
+                    addr.isEmpty() && bonded.isEmpty() -> Toast.makeText(this, "Keine gekoppelten Geräte gefunden.", Toast.LENGTH_SHORT).show()
+                    addr.isEmpty() -> android.app.AlertDialog.Builder(this)
+                        .setTitle(tr("Welche Kopplung löschen?", "Which pairing to remove?"))
+                        .setItems(bonded.map { it.second }.toTypedArray()) { _, idx -> deleteBond(bonded[idx].first) }
+                        .show()
+                    else -> deleteBond(addr)
                 }
             }
             ui.button(c, tr("Android-Geräteauswahl (Alternative)", "Android device chooser (alternative)")) {
                 if (Build.VERSION.SDK_INT >= 31 && !ObdManager.hasBtPermission(this)) { requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 31); return@button }
-                BtPick.start(this, 42) { addr -> if (addr != null) obdPicked(addr) }
+                BtPick.start(this, 42) { addr ->
+                    if (addr != null) obdPicked(addr)
+                    else Toast.makeText(this, "Auf diesem Radio ist keine Geräteauswahl verfügbar – bitte die Schaltfläche „Adapter suchen und koppeln …“ nutzen.", Toast.LENGTH_LONG).show()
+                }
             }
             c.addView(ui.text(tr("Zündung an, Adapter im OBD-Stecker. Name meist „OBDII“, „V-LINK“ oder „Vgate“; PIN meist 1234 oder 0000.",
                 "Ignition on, adapter plugged in. Usually named OBDII / V-LINK / Vgate; PIN usually 1234 or 0000."), 14f, dim = true))
-            ui.button(c, tr("Bluetooth-Einstellungen öffnen", "Open Bluetooth settings")) { startActivity(Intent(SysSettings.ACTION_BLUETOOTH_SETTINGS)) }
+            ui.button(c, tr("Bluetooth-Einstellungen öffnen", "Open Bluetooth settings")) {
+                // Auf Radios ohne System-Bluetooth-Menü fehlt die Activity – dann ist die
+                // Meldung ehrlich, statt einem Absturz: alles geht in dieser App.
+                val ok = runCatching { startActivity(Intent(SysSettings.ACTION_BLUETOOTH_SETTINGS)) }.isSuccess
+                if (!ok) Toast.makeText(this, "Dieses Radio hat keine System-Bluetooth-Einstellungen – Suchen, Koppeln, Löschen und Status gehen alle in dieser App.", Toast.LENGTH_LONG).show()
+            }
         }
         if (st.obdTransport == "wifi") {
             val r = ui.row(c, tr("Adresse", "Address"), st.obdAddress.ifEmpty { "192.168.0.10:35000" })
@@ -377,7 +403,12 @@ class SettingsActivity : BaseActivity() {
             ui.button(c, tr("Kopplung vergessen", "Forget pairing")) {
                 ui.confirm(tr("Kopplung vergessen?", "Forget pairing?"), tr("Das Handy muss danach den Code neu eingeben.", "The phone must enter the code again.")) { BridgeService.forget(); rerender() }
             }
-            ui.button(c, tr("Bluetooth-Einstellungen öffnen", "Open Bluetooth settings")) { startActivity(Intent(SysSettings.ACTION_BLUETOOTH_SETTINGS)) }
+            ui.button(c, tr("Bluetooth-Einstellungen öffnen", "Open Bluetooth settings")) {
+                // Auf Radios ohne System-Bluetooth-Menü fehlt die Activity – dann ist die
+                // Meldung ehrlich, statt einem Absturz: alles geht in dieser App.
+                val ok = runCatching { startActivity(Intent(SysSettings.ACTION_BLUETOOTH_SETTINGS)) }.isSuccess
+                if (!ok) Toast.makeText(this, "Dieses Radio hat keine System-Bluetooth-Einstellungen – Suchen, Koppeln, Löschen und Status gehen alle in dieser App.", Toast.LENGTH_LONG).show()
+            }
         }
 
         // Phase 10/11: weather
