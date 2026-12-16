@@ -214,3 +214,36 @@ Am Radio zu prüfen (Paul):
 - „Internet über das Handy“: einmalige VPN-Freigabe bestätigen; am Handy „Internet fürs Radio teilen“ an.
 - Ist ZLink installiert und wird es unter „Ohne Dongle: Radio-App“ gefunden?
 - Akkuverbrauch am Handy über eine längere Fahrt (in 10 min nicht messbar).
+
+## OBD2-Kopplungs-Fix (Stand 16.12.2026)
+
+Der klassische Bluetooth-ELM327-Stecker wurde in der Suche gefunden, die Kopplung schlug
+aber fehl. Diagnose, alle acht Hypothesen mit Prüfergebnis und der Reproduce-Weg:
+`docs/obd-kopplung.md`. Kurz:
+
+| Teil | Stand | Getestet |
+|---|---|---|
+| Kopplungs-Zustandsautomat (`protocol/.../BtPair.kt`) | fertig | 15 Unit-Tests grün (FakeGateway: alle Fehlerfälle der Aufgabe) |
+| Android-Gateway + App-Antwort auf Kopplungsanfrage | fertig | K30 (Android 15) + A059P (Android 17): Suche→Koppeln→Receiver→Bond-Beobachtung belegt |
+| PIN-Strategie 1234/0000/6789 + eigene PIN | fertig | Unit-Tests; am Gerät die Rotation bei hängendem Bond belegt |
+| Socket-Fallback (sicher/unsicher/Kanal 1) + Gedächtnis | fertig | am Gerät alle drei Wege mit Exceptions im Log belegt; **Erfolg** bleibt dem echten Adapter vorbehalten (Emulator hat keinen SDP-Eintrag – dieses BlueZ 5.88 erlaubt keine lokale Registrierung) |
+| Aufräumen („Alte Kopplung löschen“ + automatisch) | fertig | hängende Bonds am Gerät behandelt; removeBond-Reflection auf Android 15+17 erreichbar |
+| Kopplungs-Log + Status-Bildschirm + Export-Abschnitt | fertig | Log am Gerät vollständig; Export-Text per Code-Weg (USB-Stick-Test steht Pauls Radio-Test) |
+| Geräte-Test (`androidTest`) | fertig | läuft auf beiden Testgeräten (`am instrument`) |
+| ELM327-BT-Emulator (`tools/elm_bt_emu.py`) | fertig | Loopback-Test am PC; Grenzen dokumentiert |
+
+**Paul muss am Radio prüfen (Bestätigung des Pre-Release v0.6.5):**
+1. APK aus dem GitHub-Release v0.6.5 installieren (Prüfsumme in der Release-Datei).
+2. Zündung an, Adapter einstecken, Bluetooth an → Einstellungen › OBD2 › „Bluetooth“ →
+   **„Adapter suchen und koppeln …“** → Adapter antippen.
+3. Erscheint kein Berechtigungs-Dialog: Einstellungen → Apps → NeoKit → Berechtigungen
+   manuell setzen (Hinweis steht auch in der App).
+4. Kopplung steht unter „Kopplungs-Status“; bei „wrong code“-Dialogen oder hängendem
+   Bond: **„Alte Kopplung löschen“** und neu versuchen; bei fremder PIN: „Eigene PIN eingeben“.
+5. Log-Export per USB-Stick („Voll-Report exportieren“, Abschnitt „== OBD-Kopplung ==“) –
+   damit ist die Ursache am Radio endgültig belegbar und der Release wird hochgestufen
+   (`gh release edit v0.6.5 --prerelease=false`).
+
+**Ehrliche Grenze**: Der Kopplungserfolg mit Pauls echtem Adapter und die ESSGOO-ROM-
+Eigenheiten (H1/H5) sind ohne das Radio nicht belegbar – deshalb Pre-Release. Die
+Reparatur deckt alle acht Hypothesen ab und ist auf zwei echten Geräten durchgelaufen.

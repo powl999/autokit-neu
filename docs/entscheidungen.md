@@ -158,3 +158,32 @@ Offene Punkte aus dem Auftrag, selbst entschieden. Jede Entscheidung mit Grund; 
   schicken (Zeilen „Koppelstatus“) – dann ist die Ursache Adapter-Firmware und der Ausweg geht
   über den WLAN-Transport oder einen anderen Adapter.
 - **Offen**: Koppeln mit echtem Adapter weiterhin am Gerät prüfen (der PC hat keinen Adapter).
+
+## 16.12.2026 – OBD2-Kopplung: Zustandsautomat statt verzetteltem Code (Auftrag „unter allen Umständen“)
+
+Pauls Befund (Adapter wird gefunden, Kopplung schlägt fehl) ist dokumentiert in
+`docs/obd-kopplung.md` (alle acht Hypothesen mit Prüfergebnis); die Reparatur:
+
+- **Architektur**: Der Kopplungs-Ablauf ist ein testbarer Zustandsautomat im `protocol/`-Modul
+  (`ObdPairFlow` + `BtPairGateway`-Schnittstelle, reine Kotlin-Logik, keine Android-Imports).
+  Die Android-Seite (`core/BtPairAndroid.kt`) implementiert das Gateway mit den Public-APIs;
+  die beiden im SDK versteckten Methoden (`removeBond`, `createRfcommSocket(int)`) gehen per
+  Reflection mit Fallback und vollständigem Exception-Log. Begründung: der Automat muss ohne
+  Gerät testbar sein (FakeGateway-Unit-Tests), die Android-Teile sind dünn und debugierbar.
+- **Kopplungsanfrage in der App beantworten** (`ACTION_PAIRING_REQUEST`-Receiver: `setPin` /
+  `setPairingConfirmation`), statt dem System-Dialog zu vertrauen – der zeigt auf manchen ROMs
+  „wrong code“ oder gar nichts. Nur für Adressen, die NeoKit selbst koppelt.
+  **Belegte Randbefunde am Gerät**: `createRfcommSocket(int)` ist auf Android 15+17 per
+  Hidden-API blockiert (der Kanal-1-Weg ist dort tot), `removeBond()` ist auf beiden
+  erreichbar (während BONDING liefert es `false`). Auf Pauls älterer Version vermutlich anders –
+  mit dem Geräte-Test messbar.
+- **Gedächtnis pro Adapter** (PIN + Socket-Weg in den Einstellungen, `PairMemory`): der einmal
+  funktionierende Weg wird zuerst probiert – ELM327-Klone varyen je Gerät im SSP-Verhalten.
+- **BlueZ-Befund am Arch-PC**: keine lokale SDP-Registrierung möglich (`/var/run/sdp` fehlt,
+  L2CAP-PSM-1 tot) – der BT-Emulator (`tools/elm_bt_emu.py`) hat damit keinen SDP-Eintrag und
+  testet die Fallback-Kette/Fehlerbehandlung, nicht den erfolgreichen SPP-Pfad. Der Erfolg
+  bleibt dem echten Adapter (Paul) vorbehalten → **Pre-Release-Politik**: v0.6.5 ist als
+  Pre-Release markiert, bis Paul die Kopplung am Radio bestätigt
+  (`gh release edit v0.6.5 --prerelease=false`).
+- **Kein AndroidX in der App**: die Geräte-Tests brauchen `androidx.test` – seitdem
+  `android.useAndroidX=true` (die App selbst importiert kein AndroidX, APK unverändert).

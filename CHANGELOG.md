@@ -1,0 +1,86 @@
+# Changelog – NeoKit (Radio-App)
+
+Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
+Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
+
+## [0.6.5] – 16.12.2026 (Pre-Release: Kopplung am Radio noch zu bestätigen)
+
+**OBD2-Kopplung über klassischen Bluetooth-ELM327 repariert.** Der Adapter wurde in der
+Suche gefunden, die Kopplung schlug aber fehl (Paul, ESSGOO-Radio). Diagnose und alle
+Prüfwege: `docs/obd-kopplung.md`.
+
+### Behoben / Neu
+- **Kopplungs-Zustandsautomat** (`protocol/.../BtPair.kt`): testbarer Ablauf
+  Berechtigungen → Suche beenden → Auswahl → Koppeln mit PIN-Strategie → Bond abwarten →
+  Verbinden mit Fallback-Wegen → Adapter prüfen (ATZ) → Fertig. 15 Unit-Tests mit
+  gefälschtem Bluetooth-Gerät (u. a. Berechtigung fehlt, PIN 1 abgelehnt/PIN 2 klappt,
+  alle PINs falsch, Suche aktiv, Zeitablauf, Bond hängt, Socket-Weg 1 fällt aus,
+  Adapter antwortet mit Müll, Gerät verschwindet, Gedächtnis zuerst, Wachsende Wartezeiten).
+- **PIN-Strategie in der App**: 1234 → 0000 → 6789, danach „Eigene PIN eingeben“.
+  Die Kopplungsanfrage wird **in der App beantwortet** (`ACTION_PAIRING_REQUEST`-Receiver:
+  `setPin` / `setPairingConfirmation`) – der System-Dialog („wrong code“ auf manchen
+  ROMs) ist damit nicht nötig, soweit Android es zulässt.
+- **Verbindung mit Fallback-Wegen**: sicherer SPP-Socket → unsicherer Socket → Socket auf
+  festem Kanal 1 (per Reflection), jeweils mit Zeitgrenze (Watchdog-Thread) und
+  `cancelDiscovery()` davor; der einmal funktionierende Weg wird **pro Adapter gemerkt**
+  (Gedächtnis) und beim nächsten Mal zuerst genommen.
+- **Aufräumen**: hängende Bonds (BONDING > 10 s) werden erkannt, entfernt
+  (`removeBond` per Reflection) und mit der nächsten PIN fortgeführt; Knopf
+  **„Alte Kopplung löschen“** in den Einstellungen (Bond + Gedächtnis + Status).
+- **Kopplungs-Log + Status-Bildschirm**: jeder Schritt (Berechtigungen, Suchergebnisse
+  mit Name/Adresse/Klasse/Bond, Bond-Übergänge mit Zeitstempel, Kopplungsanfragen und
+  die Antwort der App, Verbindungsversuche mit Methode/Dauer/vollständiger Exception,
+  Adapter-Antwort) landet im Log (Tag `obdpair`); Statuszeile in den OBD2-Einstellungen;
+  Abschnitt „== OBD-Kopplung ==“ im Voll-Log-Export (USB-Stick, ohne adb). Keine
+  Standort- oder Fahrzeugdaten im Kopplungs-Log.
+- **Klare deutsche Fehlermeldungen**: jede Ursache hat eigenen Text mit nächster
+  Handlung („Berechtigung fehlt“, „PIN abgelehnt, nächste PIN wird versucht“,
+  „Adapter antwortet nicht – Zündung an?“ …). Keine allgemeine „Fehler“-Meldung mehr,
+  keine verschluckten Exceptions (vollständige Exception-Ketten im Log).
+- **Berechtigungs-Weg für Android 12+**: der Automat prüft `BLUETOOTH_CONNECT`/
+  `BLUETOOTH_SCAN` vor dem Koppeln und bricht mit eigener Meldung ab; Hinweis auf den
+  manuellen Weg über die App-Einstellungen, falls die Radio-ROM den Dialog nicht zeigt.
+  Der Berechtigungs-Dialog der App wird protokolliert (gewährt/verweigert).
+- **Gerätetest** (`app/src/androidTest/.../BtPairDeviceTest.kt`): fährt den Automaten im
+  App-Prozess gegen echte Geräte – läuft auf K30 (Android 15) und A059P (Android 17).
+  Befund: `createRfcommSocket(int)` (Kanal-1-Trick) ist auf beiden modernen Versionen
+  per Hidden-API blockiert, `removeBond()` erreichbar.
+- **Werkzeug** (`tools/elm_bt_emu.py`): ELM327-Emulator über klassisches Bluetooth
+  (RFCOMM, Alias „OBDII“) für Kopplungstests am PC; `tools/elm_sdp_reg.c` für Systeme
+  mit SDP-Server. Grenzen im Docstring dokumentiert (dieses BlueZ 5.88 erlaubt keine
+  lokale SDP-Registrierung).
+
+### unchanged / unberührt
+- WLAN-Transport (`TcpTransport`) und Mock-Simulator unverändert; es gibt keinen
+  BLE-OBD-Transport, also auch nichts kaputt zu machen.
+- OBD bleibt nur lesend (Fehlercodes löschen weiterhin erst nach doppelter Bestätigung).
+
+**Hinweis zum Release**: Pre-Release, weil die Kopplung am echten Radio (und mit Pauls
+echtem Adapter) noch nicht bestätigt ist. Nach Pauls Bestätigung hochstufen:
+`gh release edit v0.6.5 --prerelease=false`.
+
+## [0.6.4] – 16.12.2026
+
+- OBD-Kopplung: `createBond()` mit Ergebnis-Check (Bei ablehnt: Repair-Hinweis) und
+  Bond-Beobachter, der jeden Koppelschritt in den Log schreibt (Kontext: Pauls
+  „wrong code“-Meldung aus dem Android-Dialog beim ESSGOO-Radio/K30).
+
+## [0.6.3] – 15.12.2026
+
+- OBD: eigene Bluetooth-Suche für den Adapter (wie OBD-Apps): gekoppelte + gefundene
+  Geräte, OBD-Namen zuerst, Standort-Hinweis für Android < 12.
+
+## [0.6.2] – 15.12.2026
+
+- Fix: Absturz bei OBD › Bluetooth auf dem Radio (Android 9).
+
+## [0.6.1] – 15.12.2026
+
+- OBD: Adapter über die System-Geräteauswahl suchen und koppeln (Alternative zur eigenen Suche).
+
+## [0.6.0] – Phase 11 (14.12.2026)
+
+- Handy-Brücke (RFCOMM Radio ↔ Handy), GlassDrive (eigene Phone-UI auf dem Radio),
+  OBD2-Grundausstattung (ELM327-Transport-Abstraktion, ObdSession mit Retry, Mock),
+  Wetter, Auto-Dimmung, Launcher-Optimierungen – siehe `docs/fortschritt.md` und
+  `docs/entscheidungen.md`.
