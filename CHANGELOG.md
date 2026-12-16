@@ -3,6 +3,15 @@
 Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
 Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
 
+## [0.6.8] – 16.12.2026 (Pre-Release: wartet auf Pauls Radio-Bestätigung)
+
+**GlassDrive: Handy wirft sich nicht mehr selbst raus** – Das Handy probiert WLAN und Wi-Fi Direct
+gleichzeitig. NeoKit hat bisher schon beim bloßen Verbindungsaufbau der zweiten Verbindung die
+laufende geschlossen. Jetzt ersetzt eine neue Verbindung die alte erst, wenn sie sich mit dem
+richtigen Kopplungscode angemeldet hat. Gegenstück am Handy: GlassDrive 2.2.1.
+
+- Getestet: K30 + Pauls Handy (GlassDrive 2.2.1) über WLAN, Bild steht, erstes Bild ~0,6 s nach Anmeldung.
+
 ## [0.6.7] – 16.12.2026 (Pre-Release: wartet auf Pauls Radio-Bestätigung)
 
 **OBD2 verbindet jetzt auch, wenn der Adapter das Pairing ablehnt** – Paul meldete: Car Scanner
