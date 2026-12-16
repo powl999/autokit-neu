@@ -223,7 +223,8 @@ aber fehl. Diagnose, alle acht Hypothesen mit Prüfergebnis und der Reproduce-We
 
 | Teil | Stand | Getestet |
 |---|---|---|
-| Kopplungs-Zustandsautomat (`protocol/.../BtPair.kt`) | fertig | 15 Unit-Tests grün (FakeGateway: alle Fehlerfälle der Aufgabe) |
+| Kopplungs-Zustandsautomat (`protocol/.../BtPair.kt`) | fertig | 18 Unit-Tests grün (FakeGateway: alle Fehlerfälle der Aufgabe) |
+| Verbindung ohne Pairing (0.6.7, Pauls Car-Scanner-Befund) | fertig | Unit-Tests 16–18; am Radio zu bestätigen |
 | Android-Gateway + App-Antwort auf Kopplungsanfrage | fertig | K30 (Android 15) + A059P (Android 17): Suche→Koppeln→Receiver→Bond-Beobachtung belegt |
 | PIN-Strategie 1234/0000/6789 + eigene PIN | fertig | Unit-Tests; am Gerät die Rotation bei hängendem Bond belegt |
 | Socket-Fallback (sicher/unsicher/Kanal 1) + Gedächtnis | fertig | am Gerät alle drei Wege mit Exceptions im Log belegt; **Erfolg** bleibt dem echten Adapter vorbehalten (Emulator hat keinen SDP-Eintrag – dieses BlueZ 5.88 erlaubt keine lokale Registrierung) |
@@ -232,8 +233,10 @@ aber fehl. Diagnose, alle acht Hypothesen mit Prüfergebnis und der Reproduce-We
 | Geräte-Test (`androidTest`) | fertig | läuft auf beiden Testgeräten (`am instrument`) |
 | ELM327-BT-Emulator (`tools/elm_bt_emu.py`) | fertig | Loopback-Test am PC; Grenzen dokumentiert |
 
-**Paul muss am Radio prüfen (Bestätigung des Pre-Release v0.6.6):**
-1. APK aus dem GitHub-Release v0.6.6 installieren (Prüfsumme in der Release-Datei).
+**Paul muss am Radio prüfen (Bestätigung des Pre-Release v0.6.7):**
+1. APK aus dem GitHub-Release v0.6.7 installieren (Prüfsumme in der Release-Datei).
+   **Car Scanner vorher ganz schließen** (auch aus dem Hintergrund) – der Adapter nimmt nur
+   eine Verbindung gleichzeitig an.
 2. Zündung an, Adapter einstecken, Bluetooth an → Einstellungen › OBD2 › „Bluetooth“ →
    **„Adapter suchen und koppeln …“** → Adapter antippen.
 3. Erscheint kein Berechtigungs-Dialog: Einstellungen → Apps → NeoKit → Berechtigungen
@@ -242,7 +245,7 @@ aber fehl. Diagnose, alle acht Hypothesen mit Prüfergebnis und der Reproduce-We
    Bond: **„Alte Kopplung löschen“** und neu versuchen; bei fremder PIN: „Eigene PIN eingeben“.
 5. Log-Export per USB-Stick („Voll-Report exportieren“, Abschnitt „== OBD-Kopplung ==“) –
    damit ist die Ursache am Radio endgültig belegbar und der Release wird hochgestufen
-   (`gh release edit v0.6.6 --prerelease=false`).
+   (`gh release edit v0.6.7 --prerelease=false`).
 
 **Ehrliche Grenze**: Der Kopplungserfolg mit Pauls echtem Adapter und die ESSGOO-ROM-
 Eigenheiten (H1/H5) sind ohne das Radio nicht belegbar – deshalb Pre-Release. Die

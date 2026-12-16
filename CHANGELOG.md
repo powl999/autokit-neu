@@ -3,6 +3,20 @@
 Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
 Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
 
+## [0.6.7] – 16.12.2026 (Pre-Release: wartet auf Pauls Radio-Bestätigung)
+
+**OBD2 verbindet jetzt auch, wenn der Adapter das Pairing ablehnt** – Paul meldete: Car Scanner
+kommt mit dem Stecker am Radio hin, NeoKit nicht. Ursache: Nach gescheiterter PIN-Runde hat
+NeoKit nie versucht zu verbinden. Viele ELM327-Klone brauchen aber gar kein Pairing.
+
+- Scheitert die Kopplung, versucht NeoKit trotzdem alle Verbindungswege (auch „ohne Pairing“).
+- Klappt das, merkt sich NeoKit „dieser Adapter braucht kein Pairing“ und überspringt die
+  PIN-Runde beim nächsten Mal (spart bis zu ~30 s).
+- Scheitert auch die Verbindung, bleibt die ursprüngliche Meldung (z. B. „alle PINs falsch“ mit
+  „Eigene PIN eingeben“) erhalten; die Details nennen PINs und Verbindungswege.
+- Meldung und Status sagen „verbunden“ statt „gekoppelt“, wenn kein Bond entstand.
+- 3 neue Unit-Tests (jetzt 18 für den Kopplungs-Automaten).
+
 ## [0.6.6] – 16.12.2026 (Pre-Release: wartet auf Pauls Radio-Bestätigung)
 
 **Aufräumen und Kopplung gehen jetzt ohne System-Bluetooth-Einstellungen** – Pauls

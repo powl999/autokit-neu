@@ -171,6 +171,21 @@ endgültig belegbar** – die Reparatur deckt alle acht ab, die echten Belege st
   Berechtigung fehlt (also kein `SecurityException`-Pfad mehr); Unit-Tests decken die
   Abbruch-Pfade. Der Geräte-Test lief über beide Geräte ohne verschluckte Fehler.
 
+### 3.9 Adapter ohne Pairing (Nachtrag 0.6.7) – *behoben*
+
+**Befund**: Paul meldete nach 0.6.6, dass die App *Car Scanner* mit demselben Stecker am Radio
+verbindet, NeoKit aber nicht. Code-Lesung: `ObdManager.BtTransport` verlangt keinen Bond, aber
+der Kopplungs-Automat brach nach gescheiterter PIN-Runde mit `continue` ab und hat **nie
+verbunden**. Viele ELM327-Klone nehmen SPP-Verbindungen ohne Pairing an – genau so verbindet
+Car Scanner.
+
+**Fix**: Nach gescheiterter Kopplung werden alle Verbindungswege trotzdem versucht (der
+„unsicher“-Weg `createInsecureRfcommSocketToServiceRecord` ist genau dafür da). Erfolg wird mit
+PIN „?“ gemerkt; der nächste Lauf überspringt die PIN-Runde im ersten Versuch. Scheitert auch
+die Verbindung, bleibt die Kopplungs-Ursache (z. B. PIN_ALL_WRONG → „Eigene PIN eingeben“)
+erhalten. Unit-Tests 16–18. **Wichtig**: Car Scanner vorher ganz schließen – ein Adapter nimmt
+nur eine Verbindung gleichzeitig an.
+
 ## 4. Echtgerät-Test 16.12.2026 – was belegt ist, was nicht
 
 Geräte: **K30_EEA (Android 15)** und **A059P (Android 17)**, beide per WLAN-ADB am
@@ -220,8 +235,8 @@ app.neokit.obd.BtPairDeviceTest app.neokit.test/androidx.test.runner.AndroidJUni
 
 ## 5. Was Paul am Radio tun muss (Bestätigung des Pre-Release)
 
-1. Release-APK (v0.6.6) installieren (gleicher Signaturschlüssel wie bisher → Update
-   funktioniert; Datei im GitHub-Release v0.6.6, Prüfsumme in der Release-Datei).
+1. Release-APK (v0.6.7) installieren (gleicher Signaturschlüssel wie bisher → Update
+   funktioniert; Datei im GitHub-Release v0.6.7, Prüfsumme in der Release-Datei).
 2. Zündung an, Adapter in den OBD-Stecker, Bluetooth am Radio an.
 3. NeoKit → Einstellungen → OBD2: „Bluetooth“ wählen → **„Adapter suchen und koppeln …“**.
    Erscheint der Berechtigungs-Dialog nicht: Einstellungen → Apps → NeoKit →
