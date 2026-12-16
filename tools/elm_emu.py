@@ -4,7 +4,7 @@ Usage: tools/elm_emu.py [port]   then on the device: adb reverse tcp:35000 tcp:3
 Answers like an ELM327 v1.5 on CAN 11 bit: echo off after ATE0, '>' prompt, a few PIDs, two stored DTCs."""
 import math, socket, sys, time
 
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 35000
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 35000
 T0 = time.time()
 
 def answer(cmd, st):
@@ -29,11 +29,9 @@ def answer(cmd, st):
     if c.startswith("01"): return "NO DATA"
     return "?"
 
-srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-srv.bind(("127.0.0.1", PORT)); srv.listen(1)
-print("ELM emulator on 127.0.0.1:%d" % PORT, flush=True)
-while True:
-    conn, _ = srv.accept(); st = {"echo": True}; buf = b""; n = 0
+def serve(conn):
+    """Eine Verbindung bis zum Ende lesen und ELM327-Antworten liefern."""
+    st = {"echo": True}; buf = b""; n = 0
     print("client connected", flush=True)
     try:
         while True:
@@ -51,3 +49,11 @@ while True:
     except OSError: pass
     print("client gone after %d commands" % n, flush=True)
     conn.close()
+
+if __name__ == "__main__":
+    srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", PORT)); srv.listen(1)
+    print("ELM emulator on 127.0.0.1:%d" % PORT, flush=True)
+    while True:
+        conn, _ = srv.accept()
+        serve(conn)
