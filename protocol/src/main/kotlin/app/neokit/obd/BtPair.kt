@@ -204,6 +204,7 @@ sealed class PairOutcome {
 class ObdPairFlow(
     private val gw: BtPairGateway,
     private val log: (String) -> Unit = {},
+    private val onState: (PairState) -> Unit = {},
     private val pins: List<String> = listOf("1234", "0000", "6789"),
     private val attempts: Int = 3,
     private val pairTimeoutMs: Long = 30_000,
@@ -226,7 +227,7 @@ class ObdPairFlow(
      * zuerst probiert.
      */
     fun run(address: String, name: String = "?", forcedPin: String? = null): PairOutcome {
-        state = PairState.PERMISSIONS
+        go(PairState.PERMISSIONS)
         val missing = gw.missingPermissions()
         if (missing.isNotEmpty()) {
             log("Berechtigung fehlt: ${missing.joinToString()} – Abbruch, kein Koppelversuch gestartet")
@@ -242,7 +243,7 @@ class ObdPairFlow(
             log("Standort ist aus – bei Android <= 12 findet die Suche sonst keine Geräte (nur Hinweis)")
         }
 
-        state = PairState.DISCOVERY
+        go(PairState.DISCOVERY)
         // Pflicht: cancelDiscovery() VOR createBond() und vor JEDEM Verbindungsaufbau.
         if (gw.discovering()) {
             log("Laufende Suche aktiv – cancelDiscovery() vor dem Koppeln")
@@ -251,7 +252,7 @@ class ObdPairFlow(
             log("Keine laufende Suche – nichts zu beenden")
         }
 
-        state = PairState.SELECT
+        go(PairState.SELECT)
         val (rememberedPin, rememberedPath) = gw.recall(address)
         val device = gw.devices().firstOrNull { it.address == address }
         if (device == null && gw.bondState(address) != BondState.BONDED) {
@@ -287,7 +288,7 @@ class ObdPairFlow(
             }
 
             // ---- KOPPELN mit PIN-Strategie ----
-            state = PairState.PAIR
+            go(PairState.PAIR)
             var paired = false
             var pairPin: String? = null
             var lastWait = BondWait.NONE
@@ -309,7 +310,7 @@ class ObdPairFlow(
                     val pinAccepted = gw.offerPin(address, pin)
                     log("PIN '$pin' übergeben: ${if (pinAccepted) "vom Stack angenommen" else "nicht möglich – nur System-Dialog"}")
 
-                    state = PairState.BOND_WAIT
+                    go(PairState.BOND_WAIT)
                     lastWait = gw.waitBond(address, pairTimeoutMs, bondStuckMs)
                     when (lastWait) {
                         BondWait.BONDED -> {
@@ -349,7 +350,7 @@ class ObdPairFlow(
             }
 
             // ---- VERBINDEN mit Fallback-Wegen ----
-            state = PairState.CONNECT
+            go(PairState.CONNECT)
             var connOk = false
             var connMs = 0L
             var usedPath: ConnectPath? = null
@@ -384,7 +385,7 @@ class ObdPairFlow(
             }
 
             // ---- ADAPTER PRÜFEN (ATZ-Antwort muss einen ELM327 erkennen lassen) ----
-            state = PairState.VERIFY
+            go(PairState.VERIFY)
             val ver = gw.verify(address)
             log("Adapterprüfung: opened=${ver.opened}, Antwort='${ver.text ?: "(keine)"}', ${ver.ms} ms")
             if (!ver.opened || ver.text == null) {
@@ -404,7 +405,7 @@ class ObdPairFlow(
             val pinUsed = pairPin ?: "?"
             gw.remember(address, pinUsed, usedPath)
             log("Gedächtnis gespeichert für $address: pin=$pinUsed weg=${usedPath.id}")
-            state = PairState.DONE
+            go(PairState.DONE)
             val success = PairOutcome.Success(address, displayName, pinUsed, usedPath, connMs, ver.text)
             lastOutcome = success
             log("Fertig: $displayName gekoppelt und verbunden – Adapter sagt: ${ver.text}")
@@ -422,6 +423,12 @@ class ObdPairFlow(
         return run(address, name, pin)
     }
 
+    /** Zustandswechsel mit Meldung – der Status-Bildschirm hängt hier live dran. */
+    private fun go(s: PairState) {
+        state = s
+        onState(s)
+    }
+
     private fun fail(
         state: PairState,
         reason: PairFailReason,
@@ -429,7 +436,7 @@ class ObdPairFlow(
         triedPins: List<String>,
         triedPaths: List<ConnectPath>,
     ): PairOutcome {
-        this.state = state
+        go(state) // dieser Lauf ist durch: den letzten Zustand melden
         val o = PairOutcome.Failure(state, reason, detail, triedPins, triedPaths)
         lastOutcome = o
         return o

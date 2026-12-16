@@ -18,7 +18,17 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings as SysSettings
 import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.Toast
+import app.neokit.core.AndroidBtPair
 import app.neokit.core.AppLog
+import app.neokit.core.PairRegistry
+import app.neokit.core.PairStatus
+import app.neokit.core.Settings
+import app.neokit.obd.ObdPairFlow
+import app.neokit.obd.PairFailReason
+import app.neokit.obd.PairOutcome
+import app.neokit.obd.PairState
 
 /**
  * Own Bluetooth search for the OBD adapter, like OBD apps do: lists paired and found devices
@@ -91,6 +101,13 @@ object BtScanDialog {
                     BluetoothDevice.ACTION_FOUND -> {
                         @Suppress("DEPRECATION") val d = i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) ?: return
                         val name = runCatching { d.name }.getOrNull() ?: i.getStringExtra(BluetoothDevice.EXTRA_NAME) ?: ""
+                        // Für den Automaten und den Log: Name, Adresse, Klasse, Bond-Zustand.
+                        val cls = runCatching { d.bluetoothClass?.majorDeviceClass }.getOrNull()
+                        val bond = runCatching { d.bondState }.getOrNull()
+                        PairRegistry.note(d.address, name, cls)
+                        AppLog.i("obdpair", "Gefunden: '$name' ${d.address} Klasse=$cls Bond=" + when (bond) {
+                            0 -> "nicht gekoppelt"; 1 -> "koppelt"; 2 -> "gekoppelt"; else -> "?"
+                        })
                         val old = items.firstOrNull { it.address == d.address }
                         if (old == null) items += Item(d.address, name, false) else if (old.name.isEmpty()) old.name = name
                         refresh()
@@ -111,61 +128,78 @@ object BtScanDialog {
         dlg.listView.setOnItemClickListener { _, _, pos, _ ->
             val it = list.getItem(pos) ?: return@setOnItemClickListener
             dlg.dismiss()
-            pick(act, ad, it, onPicked)
+            pick(act, it, onPicked)
         }
         dlg.show()
     }
 
-    @SuppressLint("MissingPermission")
-    private fun pick(act: Activity, ad: BluetoothAdapter, it: Item, onPicked: (String) -> Unit) {
-        onPicked(it.address)
-        val d = runCatching { ad.getRemoteDevice(it.address) }.getOrNull() ?: return
-        when (d.bondState) {
-            BluetoothDevice.BOND_BONDED -> {
-                AppLog.i("obd", "Adapter ${it.address} ist bereits gekoppelt – nichts zu tun")
+    /** Der Kopplungs-Automat läuft im Hintergrund; das Ergebnis kommt als deutsche Meldung. */
+    private fun pick(act: Activity, it: Item, onPicked: (String) -> Unit) {
+        val settings = Settings(act.applicationContext)
+        AndroidBtPair.init(act.applicationContext, settings)
+        val flow = ObdPairFlow(AndroidBtPair, log = { AppLog.i("obdpair", it) }, onState = { PairStatus.setState(it) })
+        AppLog.i("obdpair", "Kopplung gestartet für ${it.address} (${it.name.ifEmpty { "(ohne Namen)" }})")
+        Thread {
+            val outcome = flow.run(it.address, it.name.ifEmpty { "?" })
+            Handler(Looper.getMainLooper()).post { deliver(act, outcome, it.address, it.name, onPicked) }
+        }.start()
+    }
+
+    /** Erfolg → Adresse merken und die Lesung starten; Fehler → Cause + nächste Handlung. */
+    private fun deliver(act: Activity, o: PairOutcome, address: String, name: String, onPicked: (String) -> Unit) {
+        PairStatus.update(o)
+        when (o) {
+            is PairOutcome.Success -> {
+                onPicked(o.address)
+                Toast.makeText(act, "Adapter gekoppelt und verbunden – NeoKit startet die OBD2-Lesung.", Toast.LENGTH_LONG).show()
             }
-            BluetoothDevice.BOND_BONDING -> {
-                // Koppeln läuft schon (z. B. vom Handy aus gestartet): nur Beobachten.
-                AppLog.i("obd", "Adapter ${it.address} koppelt bereits – warte auf Ergebnis")
-                observeBond(act, it.address)
-            }
-            else -> {
-                val started = runCatching { d.createBond() }.getOrDefault(false)
-                AppLog.i("obd", if (started) "Kopple Adapter ${it.address}" else "Koppeln abgelehnt ${it.address}")
-                observeBond(act, it.address)
-                if (!started) staleHint(act, it.address)
+            is PairOutcome.Failure -> {
+                val msg = buildString {
+                    append(o.reason.de)
+                    append("\nNächster Schritt: ").append(o.reason.nextAction)
+                    if (o.detail.isNotBlank()) append("\nDetails: ").append(o.detail)
+                    if (o.triedPins.isNotEmpty()) append("\nGetestet: PIN ${o.triedPins.joinToString(", ")}")
+                    if (o.triedPaths.isNotEmpty()) append("\nGetestet: ").append(o.triedPaths.joinToString { p -> p.label })
+                }
+                // Gekoppelt, aber (noch) stumm: Adresse trotzdem merken, die Session darf wiederholen.
+                if (o.state == PairState.CONNECT || o.state == PairState.VERIFY) onPicked(address)
+                if (o.reason == PairFailReason.PIN_ALL_WRONG) {
+                    AlertDialog.Builder(act)
+                        .setTitle(act.tr("Alle PINs abgelehnt", "All PINs declined"))
+                        .setMessage(msg)
+                        .setPositiveButton(act.tr("Eigene PIN eingeben", "Enter own PIN")) { _, _ -> ownPin(act, address, name, onPicked) }
+                        .setNegativeButton(act.tr("Später", "Later"), null)
+                        .show()
+                } else info(act, act.tr("Kopplung fehlgeschlagen", "Pairing failed"), msg)
             }
         }
     }
 
-    /**
-     * Logs the bond transitions so the next test run has truth in the log (Paul exports logs):
-     * pairing started, bonded, or declined. Removed after the result or after 90 s.
-     */
-    private fun observeBond(act: Activity, address: String) {
-        val app = act.applicationContext
-        val rx = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) {
-                val d = i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) ?: return
-                if (!d.address.equals(address, true)) return
-                val st = i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
-                AppLog.i("obd", "Koppelstatus ${d.address}: " + when (st) {
-                    BluetoothDevice.BOND_BONDING -> "bonding"
-                    BluetoothDevice.BOND_BONDED -> "gekopplet"
-                    else -> "nicht gekoppelt"
-                })
-                if (st == BluetoothDevice.BOND_BONDED || st == BluetoothDevice.BOND_NONE) runCatching { app.unregisterReceiver(this) }
-            }
+    /** Eigene PIN (steht auf manchen Adaptern auf dem Etikett): steht vorn in der Liste. */
+    private fun ownPin(act: Activity, address: String, name: String, onPicked: (String) -> Unit) {
+        val input = EditText(act).apply {
+            hint = "z. B. 1234"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
         }
-        runCatching { app.registerReceiver(rx, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)) }
-        Handler(Looper.getMainLooper()).postDelayed({ runCatching { app.unregisterReceiver(rx) } }, 90_000)
-    }
-
-    /** Was the adapter decline the pairing attempt? Almost always an old or foreign bond key. */
-    private fun staleHint(act: Activity, address: String) {
-        info(act, act.tr("Koppeln abgelehnt", "Pairing declined"),
-            act.tr("Der Adapter hat den Koppelversuch abgelehnt oder blockt ihn. Häufige Ursachen: er ist noch an einem anderen Gerät gekoppelt (z. B. dem Handy) – dort entkoppeln – oder er hat einen alten Schlüssel von früher. Entkoppeln geht in den Android-Bluetooth-Einstellungen; danach hier erneut versuchen.",
-                "The adapter declined or blocks the pairing attempt. Common causes: it is still paired with another device (e.g. the phone) – unpair there – or it holds an old key from before. Unpairing works in the Android Bluetooth settings; then try again here."))
+        AlertDialog.Builder(act)
+            .setTitle(act.tr("Eigene PIN", "Own PIN"))
+            .setMessage(act.tr("Die üblichen PINs (1234, 0000, 6789) wurden abgelehnt. Manche Adapter haben eine andere – siehe Etikett oder Handbuch des Adapters.",
+                "The usual PINs were declined. Some adapters use another one – see the adapter's label or manual."))
+            .setView(input)
+            .setPositiveButton(act.tr("Mit dieser PIN koppeln", "Pair with this PIN")) { _, _ ->
+                val pin = input.text.toString().trim()
+                if (pin.isEmpty()) return@setPositiveButton
+                val settings = Settings(act.applicationContext)
+                AndroidBtPair.init(act.applicationContext, settings)
+                val flow = ObdPairFlow(AndroidBtPair, log = { AppLog.i("obdpair", it) }, onState = { PairStatus.setState(it) })
+                AppLog.i("obdpair", "Kopplung mit eigener PIN gestartet für $address")
+                Thread {
+                    val outcome = flow.runWithPin(address, pin, name)
+                    Handler(Looper.getMainLooper()).post { deliver(act, outcome, address, name, onPicked) }
+                }.start()
+            }
+            .setNegativeButton(act.tr("Abbrechen", "Cancel"), null)
+            .show()
     }
 
     private fun info(act: Activity, title: String, msg: String) {

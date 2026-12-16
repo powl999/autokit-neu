@@ -25,6 +25,10 @@ import app.neokit.core.DeviceInfo
 import app.neokit.core.WeatherCache
 import app.neokit.core.BridgeService
 import app.neokit.core.BtPick
+import app.neokit.core.AndroidBtPair
+import app.neokit.core.PairMemory
+import app.neokit.core.PairRegistry
+import app.neokit.core.PairStatus
 import app.neokit.core.DirectLink
 import app.neokit.glassdrive.GdModes
 import app.neokit.logic.GdMode
@@ -50,8 +54,13 @@ class SettingsActivity : BaseActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == BtScanDialog.REQ) {
+            val granted = permissions.filterIndexed { i, _ -> grantResults[i] == PackageManager.PERMISSION_GRANTED }
+            val denied = permissions.filterIndexed { i, _ -> grantResults[i] != PackageManager.PERMISSION_GRANTED }
+            AppLog.i("obdpair", "Berechtigungs-Dialog geschlossen: gewährt=$granted verweigert=$denied")
             if (BtScanDialog.missing(this).isEmpty()) BtScanDialog.open(this) { obdPicked(it) }
-            else ui.confirm(tr("Berechtigung fehlt", "Permission missing"), tr("Ohne diese Berechtigung kann NeoKit nicht nach dem Adapter suchen. Alternative: Android-Geräteauswahl.", "Without it NeoKit can't search. Alternative: Android device chooser.")) {}
+            else ui.confirm(tr("Berechtigung fehlt", "Permission missing"), tr(
+                "Ohne diese Berechtigung kann NeoKit nicht suchen oder koppeln. Erschien der Dialog bei dir nicht (einige Radio-ROMs zeigen ihn nicht): Einstellungen → Apps → NeoKit → Berechtigungen und die Bluetooth-Berechtigung manuell erlauben. Alternative: Android-Geräteauswahl.",
+                "Without it NeoKit can't search or pair. If the dialog never appeared (some radio ROMs hide it): Settings → Apps → NeoKit → Permissions, grant Bluetooth manually. Alternative: Android device chooser.")) {}
         } else rerender()
     }
 
@@ -277,6 +286,20 @@ class SettingsActivity : BaseActivity() {
                 st.obdAddress = it; if (st.obdEnabled) ObdManager.start()
             }
             ui.button(c, tr("Adapter suchen und koppeln …", "Find and pair adapter …"), accent = true) { BtScanDialog.open(this) { obdPicked(it) } }
+            // Status-Bildschirm des Kopplungs-Automaten (live aus PairStatus):
+            val stInfo = if (PairStatus.detail.isEmpty()) PairStatus.stateLabel else "${PairStatus.stateLabel} – ${PairStatus.detail.take(80)}"
+            c.addView(ui.text(tr("Kopplungs-Status", "Pairing status") + ": $stInfo", 14f, dim = true))
+            ui.button(c, tr("Alte Kopplung löschen", "Remove old pairing")) {
+                val addr = st.obdAddress
+                if (addr.isEmpty()) Toast.makeText(this, "Kein Adapter gewählt.", Toast.LENGTH_SHORT).show()
+                else {
+                    AppLog.i("obdpair", "Alte Kopplung $addr wird gelöscht (manuell)")
+                    val removed = AndroidBtPair.removeBond(addr)
+                    PairMemory.forget(st, addr); PairRegistry.forget(addr); PairStatus.reset()
+                    Toast.makeText(this, if (removed) "Kopplung gelöscht – bitte neu koppeln." else "Kein Bond gefunden – Gedächtnis trotzdem geleert.", Toast.LENGTH_LONG).show()
+                    rerender()
+                }
+            }
             ui.button(c, tr("Android-Geräteauswahl (Alternative)", "Android device chooser (alternative)")) {
                 if (Build.VERSION.SDK_INT >= 31 && !ObdManager.hasBtPermission(this)) { requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 31); return@button }
                 BtPick.start(this, 42) { addr -> if (addr != null) obdPicked(addr) }

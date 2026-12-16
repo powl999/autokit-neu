@@ -11,6 +11,7 @@ import app.neokit.R
 import app.neokit.core.AppLog
 import app.neokit.core.DeviceInfo
 import app.neokit.core.Marks
+import app.neokit.core.PairStatus
 import app.neokit.link.DongleState
 import app.neokit.link.NativeLink
 import app.neokit.link.Stat
@@ -91,6 +92,8 @@ object Export {
         sb.append("\n== Startbildschirm ==\n")
         LauncherStats.rows().forEach { (k, v) -> sb.append("$k: $v\n") }
         EmbedProbe.report().takeIf { it.isNotEmpty() }?.let { sb.append(it).append('\n') }
+        // Kopplungs-Log für Paul ohne adb (USB-Stick): Zustand + obdpair-Zeilen, keine Fahrzeugdaten.
+        sb.append("\n== OBD-Kopplung ==\n").append(PairStatus.report())
         sb.append("\n== Log ==\n").append(AppLog.exportText())
         return sb.toString()
     }
