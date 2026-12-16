@@ -247,3 +247,9 @@ aber fehl. Diagnose, alle acht Hypothesen mit Prüfergebnis und der Reproduce-We
 **Ehrliche Grenze**: Der Kopplungserfolg mit Pauls echtem Adapter und die ESSGOO-ROM-
 Eigenheiten (H1/H5) sind ohne das Radio nicht belegbar – deshalb Pre-Release. Die
 Reparatur deckt alle acht Hypothesen ab und ist auf zwei echten Geräten durchgelaufen.
+
+**Schlüsselsicherung**: Der Release-Schlüssel (`.signing/neokit.keystore`) liegt bewusst
+nicht im Repo. Am Test-PC ist eine Sicherung angelegt (`~/.keystores/`, Rechte 600,
+Backup-Datei `neokit.keystore.backup-20261216`). Ohne diesen Schlüssel lässt sich die App
+auf dem Radio nicht aktualisieren – die Datei also gut sichern (z. B. USB-Stick + eine
+weitere Kopie). Neue Versionen werden immer mit demselben Schlüssel signiert.
