@@ -7,5 +7,6 @@ local.properties
 .idea/
 tools/.cache/
 tools/out/
+releases/
 *.pyc
 __pycache__/
