@@ -128,8 +128,8 @@ class GdService : Service(), GdRadioSession.Listener {
             registerNsd()
             while (running) {
                 val sock = ss.accept()
-                val old = session
-                if (old != null) { AppLog.i("gd", "new connection replaces the old one"); old.close() }
+                // The current session is replaced only once the new one has logged in (onReady):
+                // a phone probing WLAN and Wi-Fi Direct at once must not kill its own working link.
                 val kind = when {
                     sock.inetAddress.isLoopbackAddress -> "adb"
                     sock.localAddress.hostAddress?.startsWith("192.168.49.") == true -> "Wi-Fi Direct"
@@ -147,11 +147,12 @@ class GdService : Service(), GdRadioSession.Listener {
 
     fun runSession(conn: GdConn) {
         val s = app.settings
-        stats.reset()
-        Marks.resetGlassDrive()   // a reconnect measures its own handshake -> picture again
-        setState(State.HANDSHAKE, "${conn.kind}: Anmeldung")
+        if (session == null) {
+            stats.reset()
+            Marks.resetGlassDrive()   // a reconnect measures its own handshake -> picture again
+            setState(State.HANDSHAKE, "${conn.kind}: Anmeldung")
+        }
         val sess = GdRadioSession(conn, s.gdCode.ifEmpty { null }, currentProfile(), radioName(), radioExtra(), stats, this)
-        session = sess
         sess.run()
     }
 
@@ -245,6 +246,14 @@ class GdService : Service(), GdRadioSession.Listener {
     }
 
     override fun onReady(s: GdRadioSession) {
+        val old = session
+        session = s
+        if (old != null && old !== s) {
+            AppLog.i("gd", "new connection (${s.kind}) replaces the old one (${old.kind})")
+            old.close()
+            synchronized(decoderLock) { decoder?.release(); decoder = null }
+            lastConfig = null
+        }
         setState(State.HANDSHAKE, "${s.kind}: verbunden, warte auf Bild")
         sendState()
         main.postDelayed(object : Runnable {
