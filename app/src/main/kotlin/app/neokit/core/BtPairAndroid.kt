@@ -209,6 +209,15 @@ object AndroidBtPair : BtPairGateway {
     override fun removeBond(address: String): Boolean {
         val dev = remote(address) ?: run { AppLog.e(TAG, "removeBond: Gerät $address nicht abrufbar"); return false }
         active.remove(address); pendingPins.remove(address)
+        // Eine hängende Kopplung (BONDING) lässt removeBond scheitern und blockiert createBond und
+        // jeden Socket (Pauls Radio 17.12.: "Bond vorher: koppelt", Sockets brechen nach ms ab).
+        // Erst den laufenden Vorgang abbrechen.
+        if (bondState(address) == BondState.BONDING) {
+            val cancelled = runCatching { dev.javaClass.getMethod("cancelBondProcess").invoke(dev) as Boolean }
+                .getOrElse { t -> AppLog.w(TAG, "cancelBondProcess($address) nicht möglich: ${t.javaClass.simpleName}"); false }
+            AppLog.i(TAG, "Hängende Kopplung $address abgebrochen: $cancelled")
+            runCatching { Thread.sleep(300) }
+        }
         // removeBond ist im SDK versteckt, gibt es aber zur Laufzeit: Reflection mit Fallback.
         val ok = runCatching {
             val m = dev.javaClass.getMethod("removeBond")
@@ -226,11 +235,11 @@ object AndroidBtPair : BtPairGateway {
 
     /** Verdeckte Methode `createRfcommSocket(int)` – der feste Kanal 1 – per Reflection. */
     private fun reflected(dev: BluetoothDevice, channel: Int): BluetoothSocket? = runCatching {
-        val m = dev.javaClass.getMethod("createRfcommSocket", Int::class.javaObjectType)
+        val m = dev.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
         m.invoke(dev, channel) as BluetoothSocket
     }.getOrElse { t ->
         runCatching {
-            val m = dev.javaClass.getDeclaredMethod("createRfcommSocket", Int::class.javaObjectType)
+            val m = dev.javaClass.getDeclaredMethod("createRfcommSocket", Int::class.javaPrimitiveType)
             m.isAccessible = true
             m.invoke(dev, channel) as BluetoothSocket
         }.getOrElse { AppLog.w(TAG, "Kanal-${channel}-Socket auf dieser ROM nicht verfügbar: ${t.javaClass.simpleName}"); null }

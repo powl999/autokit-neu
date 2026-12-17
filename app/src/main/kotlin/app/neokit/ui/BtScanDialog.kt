@@ -133,14 +133,23 @@ object BtScanDialog {
         dlg.show()
     }
 
+    private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+
     /** Der Kopplungs-Automat läuft im Hintergrund; das Ergebnis kommt als deutsche Meldung. */
     private fun pick(act: Activity, it: Item, onPicked: (String) -> Unit) {
         val settings = Settings(act.applicationContext)
         AndroidBtPair.init(act.applicationContext, settings)
         val flow = ObdPairFlow(AndroidBtPair, log = { AppLog.i("obdpair", it) }, onState = { PairStatus.setState(it) })
+        // Nur eine Kopplung zur Zeit: zwei Automaten auf demselben Adapter stören sich gegenseitig
+        // (Pauls Radio 17.12.: "Versuch 3/3" lief zweimal parallel, der Bond blieb hängen).
+        if (!busy.compareAndSet(false, true)) {
+            AppLog.i("obdpair", "Kopplung läuft schon – zweiter Start ignoriert")
+            Toast.makeText(act, act.tr("Kopplung läuft schon …", "Pairing already running …"), Toast.LENGTH_SHORT).show()
+            return
+        }
         AppLog.i("obdpair", "Kopplung gestartet für ${it.address} (${it.name.ifEmpty { "(ohne Namen)" }})")
         Thread {
-            val outcome = flow.run(it.address, it.name.ifEmpty { "?" })
+            val outcome = try { flow.run(it.address, it.name.ifEmpty { "?" }) } finally { busy.set(false) }
             Handler(Looper.getMainLooper()).post { deliver(act, outcome, it.address, it.name, onPicked) }
         }.start()
     }
@@ -148,6 +157,13 @@ object BtScanDialog {
     /** Erfolg → Adresse merken und die Lesung starten; Fehler → Cause + nächste Handlung. */
     private fun deliver(act: Activity, o: PairOutcome, address: String, name: String, onPicked: (String) -> Unit) {
         PairStatus.update(o)
+        // Die Seite kann inzwischen zu sein (Kopplung dauert bis ~1 min): dann kein Dialog, sonst
+        // BadTokenException (Absturz auf Pauls Radio, 16.12. 18:35). Erfolg trotzdem übernehmen.
+        if (act.isFinishing || act.isDestroyed) {
+            if (o is PairOutcome.Success) onPicked(o.address)
+            else if (o is PairOutcome.Failure && (o.state == PairState.CONNECT || o.state == PairState.VERIFY)) onPicked(address)
+            return
+        }
         when (o) {
             is PairOutcome.Success -> {
                 onPicked(o.address)
@@ -193,9 +209,10 @@ object BtScanDialog {
                 val settings = Settings(act.applicationContext)
                 AndroidBtPair.init(act.applicationContext, settings)
                 val flow = ObdPairFlow(AndroidBtPair, log = { AppLog.i("obdpair", it) }, onState = { PairStatus.setState(it) })
+                if (!busy.compareAndSet(false, true)) { AppLog.i("obdpair", "Kopplung läuft schon – zweiter Start ignoriert"); return@setPositiveButton }
                 AppLog.i("obdpair", "Kopplung mit eigener PIN gestartet für $address")
                 Thread {
-                    val outcome = flow.runWithPin(address, pin, name)
+                    val outcome = try { flow.runWithPin(address, pin, name) } finally { busy.set(false) }
                     Handler(Looper.getMainLooper()).post { deliver(act, outcome, address, name, onPicked) }
                 }.start()
             }

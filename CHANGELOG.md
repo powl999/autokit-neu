@@ -3,6 +3,16 @@
 Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
 Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
 
+## [0.6.9] – 17.12.2026 (Pre-Release: wartet auf Pauls Radio-Bestätigung)
+
+**OBD2: drei Fehler aus Pauls Diagnose (Issue #1)**
+- Kanal-1-Verbindung ging nie: die versteckte Methode `createRfcommSocket(int)` wurde mit `Integer`
+  gesucht → immer „auf dieser ROM nicht verfügbar“. Viele ELM327-Klone brauchen genau diesen Weg.
+- Hängende Kopplung („koppelt“) wird jetzt mit `cancelBondProcess` abgebrochen; vorher blieb der
+  Bond hängen, `createBond` wurde abgelehnt und jeder Socket brach nach Millisekunden ab.
+- Nur noch eine Kopplung zur Zeit (vorher liefen zwei Automaten parallel).
+- Absturz behoben: Ergebnis-Dialog nach geschlossener Seite (BadTokenException).
+
 ## [0.6.8] – 16.12.2026 (Pre-Release: wartet auf Pauls Radio-Bestätigung)
 
 **GlassDrive: Handy wirft sich nicht mehr selbst raus** – Das Handy probiert WLAN und Wi-Fi Direct
