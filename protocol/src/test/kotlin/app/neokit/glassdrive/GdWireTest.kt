@@ -123,4 +123,13 @@ class GdWireTest {
         // computed independently with Python hmac/hashlib; pins the HMAC construction
         const val AUTH_GOLDEN = "7396877b3092447cccfd0131e1f85683f5b9af8c3c96e54f8d00a206a1cdbe99"
     }
+
+    @Test fun audioFrame() {
+        val pcm = byteArrayOf(1, 2, 3, 4)
+        val p = Audio.encode(123456789L, pcm)
+        assertEquals(12, p.size)
+        assertEquals(123456789L, Audio.pts(p))
+        assertEquals(listOf<Byte>(1, 2, 3, 4), p.drop(Audio.HEADER))
+        assertEquals(12, GdWire.AUDIO)
+    }
 }

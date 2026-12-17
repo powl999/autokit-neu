@@ -57,6 +57,7 @@ class GdRadioSession(
         fun onVideo(s: GdRadioSession, payload: ByteArray)
         fun onControl(s: GdRadioSession, m: Map<String, String>)
         fun onClosed(s: GdRadioSession, reason: String)
+        fun onAudio(s: GdRadioSession, payload: ByteArray) {}
     }
 
     private val reader = GdReader(conn.input)
@@ -115,6 +116,7 @@ class GdRadioSession(
         when (f.type) {
             GdWire.VIDEO_CONFIG -> listener.onConfig(this, f.payload)
             GdWire.VIDEO -> { stats.onFrameIn(f.payload.size); listener.onVideo(this, f.payload) }
+            GdWire.AUDIO -> listener.onAudio(this, f.payload)
             GdWire.CONTROL -> {
                 val m = Kv.decode(f.payload)
                 when (m["t"]) {

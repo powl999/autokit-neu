@@ -32,6 +32,7 @@ object GdWire {
     const val PONG = 5           // both, echo of PING payload
     const val VIDEO_CONFIG = 10  // phone -> radio, H.264 SPS/PPS (Annex B)
     const val VIDEO = 11         // phone -> radio, see Video
+    const val AUDIO = 12         // phone -> radio, see Audio (only when the radio said audio=1 in HELLO)
     const val TOUCH = 20         // radio -> phone, see Touch
     const val KEY = 21           // radio -> phone, [code:u16][action:u8]
 
@@ -146,6 +147,23 @@ object Kv {
         }
         return b.toString()
     }
+}
+
+/**
+ * AUDIO payload: [ptsUs:i64][PCM 16 bit little endian, interleaved]. Rate and channels come once in
+ * CONTROL t=audio (rate, ch); t=audioStop ends it. Music of the phone's media apps (AudioCapture).
+ */
+object Audio {
+    const val HEADER = 8
+
+    fun encode(ptsUs: Long, data: ByteArray, off: Int = 0, len: Int = data.size): ByteArray {
+        val b = ByteArray(HEADER + len)
+        putLong(b, 0, ptsUs)
+        System.arraycopy(data, off, b, HEADER, len)
+        return b
+    }
+
+    fun pts(p: ByteArray) = getLong(p, 0)
 }
 
 /** VIDEO payload: [ptsUs:i64][flags:u8][ackTouchSeq:u32][H.264 access unit]. */

@@ -165,6 +165,7 @@ class GdService : Service(), GdRadioSession.Listener {
         "dec" to (decoder?.name ?: GdDecoder.hardwareDecoders().firstOrNull() ?: ""),
         "visible" to if (surface != null) "1" else "0",
         "night" to if (app.night()) "1" else "0",
+        "audio" to "1",   // plays the phone's music sent over the link (GdAudio)
     )
 
     private fun registerNsd() {
@@ -292,7 +293,15 @@ class GdService : Service(), GdRadioSession.Listener {
         }
     }
 
+    private val audio by lazy { GdAudio(this) }
+
+    override fun onAudio(s: GdRadioSession, payload: ByteArray) = audio.frame(payload)
+
     override fun onControl(s: GdRadioSession, m: Map<String, String>) {
+        when (m["t"]) {
+            "audio" -> { audio.start(m["rate"]?.toIntOrNull() ?: 48000, m["ch"]?.toIntOrNull() ?: 2); return }
+            "audioStop" -> { audio.stop(); return }
+        }
         main.post {
             // the phone's "radio" button (like AA's exit button): show NeoKit's own launcher
             // (speed, apps, sound); the stream keeps running and comes back with page 0
@@ -306,6 +315,7 @@ class GdService : Service(), GdRadioSession.Listener {
     }
 
     override fun onClosed(s: GdRadioSession, reason: String) {
+        audio.stop()
         AppLog.i("gd", "session closed: $reason")
         stats.summary().forEach { AppLog.i("gd", "stats: $it") }
         if (session === s) {

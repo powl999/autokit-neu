@@ -3,6 +3,10 @@
 Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
 Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
 
+## [0.9.0] – 17.12.2026 (Pre-Release)
+
+- Ton vom Handy über die GlassDrive-Verbindung (GlassDrive 2.9.0): eigener Wiedergabe-Thread, Audiofokus, Rückstau > 0,4 s wird verworfen.
+
 ## [0.8.2] – 17.12.2026 (Pre-Release)
 
 - Einstellungen-Knopf in der unteren Leiste: rund und mittig statt gestreckt und oben angeklebt.
