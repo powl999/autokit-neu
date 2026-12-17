@@ -3,6 +3,14 @@
 Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
 Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
 
+## [0.8.0] – 17.12.2026 (Pre-Release: wartet auf Pauls Radio-Bestätigung)
+
+**Ein Schalter für das Bild: Automatik / Android Auto / CarPlay / GlassDrive**
+- Auf der Warte-Karte, der GlassDrive-Karte und in den Einstellungen (ersetzt „Bild“ und „Handy-Art“).
+- Automatik: Dongle und GlassDrive warten beide; das erste Handy mit Bild gewinnt, das andere wird
+  für die Fahrt abgeschaltet. Trennt sich das Handy, warten wieder beide.
+- Fix: GlassDrive gewollt und beide liefen → bisher wurde GlassDrive gestoppt statt des Dongles.
+
 ## [0.7.0] – 17.12.2026 (Pre-Release: wartet auf Pauls Radio-Bestätigung)
 
 **GlassDrive besser eingebunden**

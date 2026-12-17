@@ -25,6 +25,7 @@ import app.neokit.core.GpsMeter
 import app.neokit.core.Marks
 import app.neokit.core.AppCatalog
 import app.neokit.glassdrive.GdModes
+import app.neokit.logic.GdMode
 import app.neokit.glassdrive.GdService
 import app.neokit.glassdrive.GlassDriveActivity
 import app.neokit.logic.Pages
@@ -204,6 +205,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
             if (page == 0) GdService.openPage(this)   // not when the phone sent us to the launcher
         } else {
             LinkService.start(this, "activity")
+            if (GdModes.receiver(this)) GdService.start(this)   // Automatik: GlassDrive waits too
         }
         askPermissions()
         appsObs = AppCatalog.observe { rebuildPage(Pages.APPS) }   // list loaded or app (un)installed
@@ -243,7 +245,8 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         if (i?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
             AppLog.i("ui", "started by USB attach (permission granted by the system)")
             // in GlassDrive mode a plugged phone is the stream cable, not the dongle
-            if (GdModes.glassdrive(this)) GdService.instance?.usbAttached() else LinkService.start(this, "attach")
+            if (GdModes.receiver(this)) GdService.instance?.usbAttached()
+            if (GdModes.dongle(this)) LinkService.start(this, "attach")
         }
     }
 
@@ -349,6 +352,12 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         col.addView(stateText)
         detailText = ui.text("", 16f, dim = true)
         col.addView(detailText, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(10) })
+        // the picture switch right where one waits for the phone
+        ui.segmented(col, modeOptions(), GdMode.shown(app.settings.gdMode, app.settings.phoneKind)) { m ->
+            AppLog.i("ui", "mode: ${GdModes.apply(this, m)}")
+            if (GdModes.receiver(this)) GdService.start(this)
+            if (GdModes.dongle(this)) LinkService.start(this, "mode switch")
+        }
         ui.buttonRow(col, getString(R.string.btn_settings) to { open(SettingsActivity::class.java) },
             getString(R.string.btn_profiles) to { open(ProfilesActivity::class.java) })
         ui.buttonRow(col, getString(R.string.btn_diagnose) to { open(DiagnoseActivity::class.java) },

@@ -76,4 +76,31 @@ class GdModeTest {
             }
         }
     }
+
+    @Test
+    fun autoStartsBothUntilOneWins() {
+        assertEquals(ModePlan("both", null), ModePlan.of(GdMode.AUTO, false, false))
+        assertEquals(ModePlan("link", null), ModePlan.of(GdMode.AUTO, true, false))
+        assertEquals(ModePlan.IDLE, ModePlan.of(GdMode.AUTO, true, true))
+        assertTrue(GdMode.receiver(GdMode.AUTO) && GdMode.dongle(GdMode.AUTO))
+        assertFalse(GdMode.glassdrive(GdMode.AUTO))
+    }
+
+    @Test
+    fun autoWinnerStopsTheOther() {
+        assertEquals("link", ModePlan.of(GdMode.AUTO, true, true, GdMode.WIN_GD).stop)
+        assertEquals(ModePlan(null, "glassdrive"), ModePlan.of(GdMode.AUTO, true, true, GdMode.WIN_LINK))
+        assertTrue(GdMode.glassdrive(GdMode.AUTO, GdMode.WIN_GD))
+        assertFalse(GdMode.dongle(GdMode.AUTO, GdMode.WIN_GD))
+        assertFalse(GdMode.receiver(GdMode.AUTO, GdMode.WIN_LINK))
+    }
+
+    @Test
+    fun carPlayIsADongleMode() {
+        assertTrue(GdMode.dongle(GdMode.CARPLAY)); assertFalse(GdMode.receiver(GdMode.CARPLAY))
+        assertEquals("carplay", GdMode.phoneKind(GdMode.CARPLAY))
+        assertEquals("auto", GdMode.phoneKind(GdMode.AUTO))
+        assertEquals(GdMode.CARPLAY, GdMode.shown(GdMode.AA, "carplay"))
+        assertEquals(GdMode.GLASSDRIVE, GdMode.shown(GdMode.GLASSDRIVE, "carplay"))
+    }
 }

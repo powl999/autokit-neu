@@ -26,6 +26,7 @@ import app.neokit.audio.MicCapture
 import app.neokit.core.AppLog
 import app.neokit.core.Marks
 import app.neokit.glassdrive.GdModes
+import app.neokit.logic.GdMode
 import app.neokit.input.KeyRouter
 import app.neokit.protocol.AudioCmd
 import app.neokit.ui.Lang
@@ -159,7 +160,7 @@ class LinkService : Service(), NativeLink.Listener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val reason = intent?.getStringExtra("reason") ?: "restart"
         // GlassDrive mode: the dongle stays away, it would take the phone's Wi-Fi (docs/transport.md).
-        if (GdModes.glassdrive(this)) {
+        if (!GdModes.dongle(this)) {
             AppLog.i("link", "start skipped ($reason): GlassDrive mode")
             stopSelf()
             return START_NOT_STICKY
@@ -493,6 +494,7 @@ class LinkService : Service(), NativeLink.Listener {
                 stallPolicy.onPlugged(SystemClock.elapsedRealtime())
                 armStallWatch()
                 dispatch(Event.Plugged(m.phoneType))
+                h.post { GdModes.won(this, GdMode.WIN_LINK) }   // Automatik: the dongle phone wins
             }
             DongleMessage.Unplugged -> {
                 connectPolicy.onUnplugged(SystemClock.elapsedRealtime())
@@ -500,6 +502,7 @@ class LinkService : Service(), NativeLink.Listener {
                 stopMic()
                 DongleState.clearSession()
                 dispatch(Event.Unplugged)
+                h.post { GdModes.lost(this, GdMode.WIN_LINK) }
                 if (noPicture) recover("phone left without sending a picture")
                 else scheduleConnect(connectPolicy.next())
             }

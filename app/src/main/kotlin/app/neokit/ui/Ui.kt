@@ -221,6 +221,26 @@ class UiBuilder(val act: Activity) {
         parent.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
     }
 
+    /** A row of pills, one selected (accent): a switch with more than two positions. */
+    fun segmented(parent: ViewGroup, options: List<Pair<String, String>>, current: String, onChange: (String) -> Unit): LinearLayout {
+        val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
+        val pills = ArrayList<TextView>()
+        fun mark(sel: String) = options.forEachIndexed { i, (k, _) ->
+            val on = k == sel
+            pills[i].background = Glass.panel(level, dpf(24), on)
+            pills[i].setTextColor(if (on) p.accentText else p.text)
+        }
+        options.forEachIndexed { i, (k, label) ->
+            val b = pill(label, small = true) { mark(k); onChange(k) }
+            b.setPadding(dp(8), dp(10), dp(8), dp(10))
+            pills += b
+            row.addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) leftMargin = dp(6) })
+        }
+        mark(current)
+        parent.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        return row
+    }
+
     fun row(parent: ViewGroup, label: String, value: String): TextView {
         val r = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(5), 0, dp(5)) }
         r.addView(text(label, dim = true), LinearLayout.LayoutParams(0, -2, 1f))

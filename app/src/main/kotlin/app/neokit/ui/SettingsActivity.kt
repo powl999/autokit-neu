@@ -97,16 +97,14 @@ class SettingsActivity : BaseActivity() {
 
         // GlassDrive: which picture runs. Only one at a time (GdModes), both pull the phone's Wi-Fi.
         var c = ui.card(col, getString(R.string.sec_glassdrive))
-        // choice() relabels its own row; we only have to bring the radio into the new mode
-        ui.choice(c, tr("Bild", "Picture"), listOf(
-            GdMode.AA to tr("Android Auto (Dongle)", "Android Auto (dongle)"),
-            GdMode.GLASSDRIVE to tr("GlassDrive (Handy-App)", "GlassDrive (phone app)")), st.gdMode) {
+        // one switch for the picture: Automatik / Android Auto / CarPlay / GlassDrive (GdModes applies it)
+        ui.segmented(c, modeOptions(), GdMode.shown(st.gdMode, st.phoneKind)) {
             AppLog.i("ui", "mode changed: ${GdModes.apply(this, it)}")
         }
-        ui.text(tr("Beide gleichzeitig geht nicht: sie teilen sich das WLAN des Handys und der Funkchip " +
-            "würden ständig den Kanal wechseln. Der Schalter trennt, bevor das andere startet.",
-            "Not both at once: they share the phone's Wi-Fi and the radio chip would keep switching channels. " +
-            "The switch separates them before the other one starts."), 14f, dim = true).also { c.addView(it) }
+        ui.text(tr("Automatik: Dongle und GlassDrive warten beide, das erste Handy mit Bild gewinnt, das andere " +
+            "wird für die Fahrt abgeschaltet. Fest gewählt läuft nur das eine – beide teilen sich das WLAN des Handys.",
+            "Automatic: dongle and GlassDrive both wait, the first phone with a picture wins and the other is switched " +
+            "off for the drive. A fixed choice runs only that one – both share the phone's Wi-Fi."), 14f, dim = true).also { c.addView(it) }
 
         // Connection
         c = ui.card(col, getString(R.string.sec_connection))
@@ -115,10 +113,6 @@ class SettingsActivity : BaseActivity() {
             st.transport) { st.transport = it; restart("transport $it") }
         ui.switch(c, getString(R.string.set_wifi5g), st.wifi5g, getString(R.string.hint_restart)) { st.wifi5g = it; restart("wifi band") }
         ui.switch(c, getString(R.string.set_rhd), st.rightHandDrive) { st.rightHandDrive = it; restart("hand drive") }
-        ui.choice(c, getString(R.string.set_phone_kind), listOf("auto" to getString(R.string.pk_auto), "carplay" to getString(R.string.pk_carplay)), st.phoneKind) {
-            st.phoneKind = it; restart("phone kind $it")
-        }
-        ui.text(getString(R.string.hint_phone_kind), 14f, dim = true).also { c.addView(it) }
         val phones = listOf("" to getString(R.string.phone_auto)) + DongleState.pairedPhones.map { it.mac to "${it.name} (${it.type})" }
         ui.choice(c, getString(R.string.set_preferred_phone), phones, st.preferredPhone) { st.preferredPhone = it }
         ui.text(getString(R.string.hint_preferred_phone), 14f, dim = true).also { c.addView(it) }

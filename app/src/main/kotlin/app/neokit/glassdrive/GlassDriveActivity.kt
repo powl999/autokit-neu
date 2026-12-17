@@ -19,6 +19,7 @@ import app.neokit.core.AppLog
 import app.neokit.ui.BaseActivity
 import app.neokit.ui.Glass
 import app.neokit.ui.MainActivity
+import app.neokit.ui.modeOptions
 
 /**
  * GlassDrive receiver page: the phone's picture full screen, a calm status card while there is no
@@ -45,7 +46,6 @@ class GlassDriveActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showDiag = intent.getBooleanExtra("diag", false)
-        app.settings.gdMode = GdMode.GLASSDRIVE
         root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
         gd = GdView(this) { menuOpen = true; update() }
         root.addView(gd, FrameLayout.LayoutParams(-1, -1))
@@ -59,7 +59,7 @@ class GlassDriveActivity : BaseActivity() {
         render()
         askPermissions()
         // only start when GlassDrive really is the wanted picture (GdModes owns that decision)
-        if (GdModes.glassdrive(this)) GdService.start(this) else GdModes.apply(this, GdMode.GLASSDRIVE)
+        if (GdModes.receiver(this)) GdService.start(this) else GdModes.apply(this, GdMode.GLASSDRIVE)
     }
 
     override fun render() {
@@ -71,13 +71,16 @@ class GlassDriveActivity : BaseActivity() {
         detail = ui.text("", 16f, dim = true); card.addView(detail, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(6) })
         codeText = ui.text("", 16f); card.addView(codeText, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(10) })
         ui.buttonRow(card, "Zurück zum Bild" to { menuOpen = false; update() }, "Diagnose" to { showDiag = !showDiag; update() })
-        ui.buttonRow(card, "Android Auto" to { switchToAa() }, "Startseite" to { menuOpen = false; startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, 1)) })
+        ui.buttonRow(card, "Startseite" to { menuOpen = false; startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, 1)) })
+        ui.segmented(card, modeOptions(), GdMode.shown(app.settings.gdMode, app.settings.phoneKind)) { m ->
+            if (GdMode.glassdrive(m) || m == GdMode.AUTO) { AppLog.i("gd", "mode: ${GdModes.apply(this, m)}"); update() } else switchTo(m)
+        }
         update()
     }
 
-    private fun switchToAa() {
-        val r = GdModes.apply(this, GdMode.AA)
-        AppLog.i("gd", "switch to Android Auto: $r")
+    private fun switchTo(mode: String) {
+        val r = GdModes.apply(this, mode)
+        AppLog.i("gd", "switch to $mode: $r")
         startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, 0))
         finish()
     }

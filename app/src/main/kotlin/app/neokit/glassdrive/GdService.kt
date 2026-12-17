@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import app.neokit.ui.MainActivity
+import app.neokit.logic.GdMode
 import android.content.pm.ServiceInfo
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -61,7 +62,7 @@ class GdService : Service(), GdRadioSession.Listener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
         // Android Auto mode: the receiver stays off so it cannot take the phone's Wi-Fi.
-        if (!GdModes.glassdrive(this)) {
+        if (!GdModes.receiver(this)) {
             AppLog.i("gd", "service start refused: Android Auto mode")
             stopSelf()
             return START_NOT_STICKY
@@ -243,7 +244,10 @@ class GdService : Service(), GdRadioSession.Listener {
         }
         stats.decode.add(decodeMs)
         if (ack != 0) session?.acked(ack)
-        if (state != State.STREAMING) setState(State.STREAMING, session?.kind ?: "")
+        if (state != State.STREAMING) {
+            setState(State.STREAMING, session?.kind ?: "")
+            main.post { GdModes.won(this, GdMode.WIN_GD) }   // Automatik: this phone wins
+        }
     }
 
     override fun onReady(s: GdRadioSession) {
@@ -306,6 +310,7 @@ class GdService : Service(), GdRadioSession.Listener {
             synchronized(decoderLock) { decoder?.release(); decoder = null }
             lastConfig = null
             setState(State.WAITING, reason)
+            main.post { GdModes.lost(this, GdMode.WIN_GD) }
         }
     }
 
