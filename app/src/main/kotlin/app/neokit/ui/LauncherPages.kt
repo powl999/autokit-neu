@@ -253,7 +253,10 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
                 icons += ic; labels += lb
             }
             val gear = disc(IconView.GEAR, p.text, 48, 0) { act.startActivity(Intent(act, SettingsActivity::class.java)) }
-            tabs.addView(gear, LinearLayout.LayoutParams(0, -2, 0.62f).apply { leftMargin = ui.dp(4) })
+            // own cell: the round button keeps its size and sits in the middle of the bar (before it was
+            // stretched to the cell width and stuck to the top edge)
+            val gearCell = FrameLayout(act).apply { addView(gear, FrameLayout.LayoutParams(ui.dp(48), ui.dp(48), Gravity.CENTER)) }
+            tabs.addView(gearCell, LinearLayout.LayoutParams(0, ui.dp(58), 0.62f).apply { leftMargin = ui.dp(4) })
         }
 
         /** Only the tabs set the height; the spot behind them gets exactly that height. */

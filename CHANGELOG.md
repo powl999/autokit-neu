@@ -3,6 +3,10 @@
 Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
 Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
 
+## [0.8.2] – 17.12.2026 (Pre-Release)
+
+- Einstellungen-Knopf in der unteren Leiste: rund und mittig statt gestreckt und oben angeklebt.
+
 ## [0.8.1] – 17.12.2026 (Pre-Release)
 
 - Automatik: GlassDrive gewinnt schon bei der Anmeldung des Handys. Vorher warteten Radio und Handy
