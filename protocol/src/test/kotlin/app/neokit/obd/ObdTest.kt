@@ -49,6 +49,31 @@ class ElmParserTest {
         val diesel = FuelModel(diesel = true, displacementL = 1.6f)
         assertNull(diesel.litresPerHour(mapOf(Pid.MAF to 10f)))
         assertEquals(4f, diesel.litresPerHour(mapOf(Pid.FUEL_RATE to 4f)))
+        // output estimate: petrol 3.287 l/h × 2.7 kW per l/h; diesel only with a reported fuel rate
+        assertEquals(8.87f, petrol.powerKw(mapOf(Pid.MAF to 10f))!!, 0.01f)
+        assertNull(diesel.powerKw(mapOf(Pid.MAF to 10f)))
+        assertEquals(13.6f, diesel.powerKw(mapOf(Pid.FUEL_RATE to 4f))!!, 0.01f)
+    }
+}
+
+class TrendTest {
+    @Test
+    fun ringsAroundKeepingOrder() {
+        val t = Trend(3)
+        assertEquals(emptyList<Float>(), t.series())
+        t.add(1f); t.add(2f)
+        assertEquals(listOf(1f, 2f), t.series())
+        t.add(3f); t.add(4f); t.add(5f)
+        assertEquals(listOf(3f, 4f, 5f), t.series())   // the two oldest fell out
+        t.clear()
+        assertEquals(emptyList<Float>(), t.series())
+    }
+
+    @Test
+    fun tinyCapacity() {
+        val t = Trend(1)
+        t.add(7f); t.add(8f)
+        assertEquals(listOf(8f), t.series())
     }
 }
 

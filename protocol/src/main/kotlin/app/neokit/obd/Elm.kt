@@ -186,4 +186,14 @@ class FuelModel(val diesel: Boolean, val displacementL: Float) {
         val lph = litresPerHour(v) ?: return null
         return if (kmh < 5f) null else lph / kmh * 100f
     }
+
+    /**
+     * Estimated engine output (kW): fuel per hour × energy per litre × efficiency. Petrol: ~32 MJ/l,
+     * mean efficiency ~30 % → ~2.7 kW per l/h; diesel: ~35.7 MJ/l, ~35 % → ~3.4. A rough figure for
+     * the graph on the OBD2 page, not a measurement; diesel only when the car reports fuel rate.
+     */
+    fun powerKw(v: Map<Pid, Float>): Float? {
+        val lph = litresPerHour(v) ?: return null
+        return if (diesel) lph * 3.4f else lph * 2.7f
+    }
 }
