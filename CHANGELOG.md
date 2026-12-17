@@ -3,6 +3,16 @@
 Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
 Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
 
+## [0.10.0] – 17.12.2026 (Pre-Release)
+
+**OBD2-Seite: Kacheln mit Graphen statt nur einer Liste**
+- Die sechs wichtigsten Werte als Kacheln mit Großzahl und Verlaufs-Graph der letzten ~90 s
+  (auto-skaliert): Drehzahl, Leistung (Schätzung), Geschwindigkeit, Motorlast, Kühlmittel, Batterie­spannung.
+- Leistung aus dem Verbrauch geschätzt (× Energiegehalt × Wirkungsgrad; Benzin ~2,7 kW pro l/h,
+  Diesel ~3,4, Diesel ohne gemeldete Kraftstoffrate keine Schätzung) – als „geschätzt" gekennzeichnet.
+- Übrige Werte (Saugrohrdruck, Ansaugluft, Drosselklappe, Kraftstoffrate) kompakt als Zeilen,
+  Verbrauch-Zeile immer sichtbar. Issue #2.
+
 ## [0.9.0] – 17.12.2026 (Pre-Release)
 
 - Ton vom Handy über die GlassDrive-Verbindung (GlassDrive 2.9.0): eigener Wiedergabe-Thread, Audiofokus, Rückstau > 0,4 s wird verworfen.

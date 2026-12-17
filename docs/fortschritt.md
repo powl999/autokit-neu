@@ -256,3 +256,15 @@ nicht im Repo. Am Test-PC ist eine Sicherung angelegt (`~/.keystores/`, Rechte 6
 Backup-Datei `neokit.keystore.backup-20261216`). Ohne diesen Schlüssel lässt sich die App
 auf dem Radio nicht aktualisieren – die Datei also gut sichern (z. B. USB-Stick + eine
 weitere Kopie). Neue Versionen werden immer mit demselben Schlüssel signiert.
+
+## OBD2-Seite mit Graphen (Stand 17.12.2026, Issue #2)
+
+| Punkt | Stand | Nachweis |
+|---|---|---|
+| Ring-Puffer + Leistungsschätzung (Protocol) | ✅ | `./gradlew --offline :protocol:test` → TrendTest + erweiterter fuelModel-Test, 0 Fehler |
+| OBD2-Seite: Kacheln (Drehzahl, Leistung, Tempo, Last, Kühlmittel, Batterie) mit Graphen | ✅ gebaut | `:app:assembleDebug` grün; Darstellung am Radio **nicht geprüft** |
+| Übrige Werte + Verbrauch-Zeile | ✅ gebaut | gleicher Build |
+| Fehlercodes-Karte unverändert | ✅ | – |
+
+**Paul muss am Radio prüfen (Pre-Release v0.10.0):** Tacho-Seite › OBD2 – passen die Kacheln und
+Graphen auf seine Radios-Auflösung, sind Leistung und Verbrauch während der Fahrt plausibel?

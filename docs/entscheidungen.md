@@ -187,3 +187,17 @@ Pauls Befund (Adapter wird gefunden, Kopplung schlägt fehl) ist dokumentiert in
    `gh release edit v0.6.7 --prerelease=false`).
 - **Kein AndroidX in der App**: die Geräte-Tests brauchen `androidx.test` – seitdem
   `android.useAndroidX=true` (die App selbst importiert kein AndroidX, APK unverändert).
+
+## 17.12.2026 – OBD2-Seite: Kacheln mit Graphen und Leistungsschätzung (Issue #2)
+
+- **Sechs Werte als Kacheln** statt Zeilen: Drehzahl, Leistung, Geschwindigkeit, Motorlast,
+  Kühlmittel­temperatur, Batterie­spannung – Großzahl plus Graph der letzten ~90 s (Ring-Puffer
+  `Trend` im Protocol-Modul, auto-skaliert, von Hand gezeichnet). Grund: auf einen Blick lesbar
+  während der Fahrt; Zeilen muss man lesen, Graphen zeigen den Verlauf.
+- **Leistungsschätzung aus dem Verbrauch**: kW ≈ Kraftstoff pro Stunde × Energiegehalt ×
+  Wirkungsgrad (Benzin: ~32 MJ/l, ~30 % → 2,7 kW pro l/h; Diesel: ~35,7 MJ/l, ~35 % → 3,4).
+  Aufbauend auf dem bestehenden `FuelModel` (Verbrauch über PID 0x5E oder MAF/Speed-Density),
+  als „geschätzt" beschriftet. Grund: OBD2 hat keinen Leistung-PID; die Motorlast ist nur
+  relativ zur Drehzahl-Maximum und ergibt keinen Absolutwert. Diesel ohne Kraftstoffrate → keine Schätzung.
+- **Graphen von Hand gezeichnet** (Canvas, Fläche + Linie), keine Chart-Library – aus demselben
+  Grund wie der Rest der App: kleine APK, schneller Start auf schwachen Radios.
