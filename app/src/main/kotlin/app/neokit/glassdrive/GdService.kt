@@ -260,6 +260,9 @@ class GdService : Service(), GdRadioSession.Listener {
             lastConfig = null
         }
         setState(State.HANDSHAKE, "${s.kind}: verbunden, warte auf Bild")
+        // Automatik: the phone logged in - it wins now; the page (and with it the picture request)
+        // only exists once GlassDrive is the picture, so waiting for the first frame would deadlock
+        main.post { GdModes.won(this, GdMode.WIN_GD) }
         sendState()
         main.postDelayed(object : Runnable {
             override fun run() {

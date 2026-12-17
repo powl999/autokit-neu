@@ -214,6 +214,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
     }
 
     private var appsObs: (() -> Unit)? = null
+    private var modeMark: ((String) -> Unit)? = null
 
     override fun onDestroy() { appsObs?.invoke(); super.onDestroy() }
 
@@ -353,7 +354,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         detailText = ui.text("", 16f, dim = true)
         col.addView(detailText, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(10) })
         // the picture switch right where one waits for the phone
-        ui.segmented(col, modeOptions(), GdMode.shown(app.settings.gdMode, app.settings.phoneKind)) { m ->
+        modeMark = ui.segmented(col, modeOptions(), GdMode.shown(app.settings.gdMode, app.settings.phoneKind)) { m ->
             AppLog.i("ui", "mode: ${GdModes.apply(this, m)}")
             if (GdModes.receiver(this)) GdService.start(this)
             if (GdModes.dongle(this)) LinkService.start(this, "mode switch")
@@ -387,6 +388,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
     private fun open(c: Class<*>) = startActivity(Intent(this, c))
 
     private fun updateState() {
+        modeMark?.invoke(GdMode.shown(app.settings.gdMode, app.settings.phoneKind))
         val st = DongleState.state
         val streaming = st is State.Streaming
         val onAuto = page == 0

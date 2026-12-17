@@ -3,6 +3,12 @@
 Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
 Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
 
+## [0.8.1] – 17.12.2026 (Pre-Release)
+
+- Automatik: GlassDrive gewinnt schon bei der Anmeldung des Handys. Vorher warteten Radio und Handy
+  aufeinander, wenn die NeoKit-Startseite offen war (kein Bild).
+- Der Bild-Schalter zeigt immer den aktuellen Modus.
+
 ## [0.8.0] – 17.12.2026 (Pre-Release: wartet auf Pauls Radio-Bestätigung)
 
 **Ein Schalter für das Bild: Automatik / Android Auto / CarPlay / GlassDrive**

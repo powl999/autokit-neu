@@ -37,6 +37,7 @@ class GlassDriveActivity : BaseActivity() {
     private var menuOpen = false
     private var showDiag = false
     private var unobserve: (() -> Unit)? = null
+    private var modeMark: ((String) -> Unit)? = null
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
@@ -72,7 +73,7 @@ class GlassDriveActivity : BaseActivity() {
         codeText = ui.text("", 16f); card.addView(codeText, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(10) })
         ui.buttonRow(card, "Zurück zum Bild" to { menuOpen = false; update() }, "Diagnose" to { showDiag = !showDiag; update() })
         ui.buttonRow(card, "Startseite" to { menuOpen = false; startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, 1)) })
-        ui.segmented(card, modeOptions(), GdMode.shown(app.settings.gdMode, app.settings.phoneKind)) { m ->
+        modeMark = ui.segmented(card, modeOptions(), GdMode.shown(app.settings.gdMode, app.settings.phoneKind)) { m ->
             if (GdMode.glassdrive(m) || m == GdMode.AUTO) { AppLog.i("gd", "mode: ${GdModes.apply(this, m)}"); update() } else switchTo(m)
         }
         update()
@@ -87,6 +88,7 @@ class GlassDriveActivity : BaseActivity() {
 
     private fun update() {
         if (!::title.isInitialized) return
+        modeMark?.invoke(GdMode.shown(app.settings.gdMode, app.settings.phoneKind))
         val svc = GdService.instance
         val st = svc?.state ?: GdService.State.OFF
         val streaming = st == GdService.State.STREAMING

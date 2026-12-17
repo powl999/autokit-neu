@@ -222,7 +222,7 @@ class UiBuilder(val act: Activity) {
     }
 
     /** A row of pills, one selected (accent): a switch with more than two positions. */
-    fun segmented(parent: ViewGroup, options: List<Pair<String, String>>, current: String, onChange: (String) -> Unit): LinearLayout {
+    fun segmented(parent: ViewGroup, options: List<Pair<String, String>>, current: String, onChange: (String) -> Unit): (String) -> Unit {
         val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
         val pills = ArrayList<TextView>()
         fun mark(sel: String) = options.forEachIndexed { i, (k, _) ->
@@ -238,7 +238,7 @@ class UiBuilder(val act: Activity) {
         }
         mark(current)
         parent.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        return row
+        return { sel -> mark(sel) }   // re-mark when the value changes elsewhere
     }
 
     fun row(parent: ViewGroup, label: String, value: String): TextView {
