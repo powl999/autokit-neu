@@ -164,64 +164,96 @@ class DrivePages(private val lp: LauncherPages, private val act: BaseActivity) {
     }
 
     // ------------------------------------------------------------------ OBD2
-    /** One live tile: label, big value, optional sub-line and a trend graph underneath. */
-    private class Tile(val value: TextView, val sub: TextView?, val graph: TrendGraph, val trend: Trend,
-                       val read: (Map<Pid, Float>) -> Float?, val fmt: (Float) -> String, val subFmt: ((Float) -> String)?)
+    /** One live tile: coloured label, big value with unit, min/max of the shown window and a graph. */
+    private class Tile(val value: TextView, val sub: TextView, val range: TextView, val dot: View, val graph: TrendGraph,
+                       val trend: Trend, val read: (Map<Pid, Float>) -> Float?, val fmt: (Float) -> String,
+                       val subFmt: ((Float) -> String)?, val color: (Float) -> Int)
 
-    /** Glass card for one tile; [first] sits left in a row of two and gets no left margin. */
-    private fun tile(row: LinearLayout, first: Boolean, label: String, read: (Map<Pid, Float>) -> Float?,
-                     fmt: (Float) -> String, subFmt: ((Float) -> String)? = null): Tile {
-        val c = lp.card(row, LinearLayout.LayoutParams(0, -2, 1f).apply { if (!first) leftMargin = ui.dp(10) })
-        c.addView(ui.text(label, 13f, dim = true))
-        val value = ui.text("—", 28f, bold = true)
-        c.addView(value, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(2) })
-        val sub = if (subFmt != null) ui.text("", 13f, dim = true).also { c.addView(it) } else null
+    /** Glass card of fixed height, so a sub line never makes one tile taller than its neighbours. */
+    private fun tile(row: LinearLayout, first: Boolean, label: String, unit: String, read: (Map<Pid, Float>) -> Float?,
+                     fmt: (Float) -> String, subFmt: ((Float) -> String)? = null, color: (Float) -> Int): Tile {
+        val c = lp.card(row, LinearLayout.LayoutParams(0, ui.dp(150), 1f).apply { if (!first) leftMargin = ui.dp(10) })
+        c.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(10))
+        val head = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val dot = View(act).apply { background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL } }
+        head.addView(dot, LinearLayout.LayoutParams(ui.dp(8), ui.dp(8)).apply { rightMargin = ui.dp(8) })
+        head.addView(ui.text(label, 13f, bold = true, dim = true), LinearLayout.LayoutParams(0, -2, 1f))
+        val range = ui.text("", 11f, dim = true)
+        head.addView(range)
+        c.addView(head)
+        val vrow = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
+        val value = ui.text("—", 34f, bold = true).apply { includeFontPadding = false }
+        vrow.addView(value)
+        vrow.addView(ui.text(unit, 14f, dim = true), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(6); bottomMargin = ui.dp(4) })
+        val sub = ui.text("", 13f, dim = true)
+        vrow.addView(View(act), LinearLayout.LayoutParams(0, 1, 1f))
+        vrow.addView(sub, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = ui.dp(4) })
+        c.addView(vrow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(4) })
         val graph = TrendGraph(act)
-        c.addView(graph, LinearLayout.LayoutParams(-1, ui.dp(34)).apply { topMargin = ui.dp(6) })
-        return Tile(value, sub, graph, Trend(), read, fmt, subFmt)
+        c.addView(graph, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = ui.dp(6) })
+        return Tile(value, sub, range, dot, graph, Trend(), read, fmt, subFmt, color)
     }
 
     fun obd(col: LinearLayout) {
+        // compact status line: icon, title, coloured state chip, adapter on the right
         val c = lp.card(col, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 0 })
-        lp.heading(c, IconView.SLIDERS, Hue.TEAL, "OBD2")
-        val st = ui.row(c, act.tr("Zustand", "State"), "—")
-        val tr = ui.row(c, act.tr("Adapter", "Adapter"), "—")
+        c.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(10))
+        val head = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(IconView(act, IconView.SLIDERS, Hue.TEAL, 22), LinearLayout.LayoutParams(ui.dp(26), ui.dp(26)))
+        head.addView(ui.text("OBD2", 17f, bold = true), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(10) })
+        val stDot = View(act).apply { background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL } }
+        head.addView(stDot, LinearLayout.LayoutParams(ui.dp(10), ui.dp(10)).apply { leftMargin = ui.dp(16) })
+        val st = ui.text("—", 15f)
+        head.addView(st, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = ui.dp(8) })
+        val tr = ui.text("—", 13f, dim = true)
+        head.addView(tr)
+        c.addView(head)
         if (!settings.obdEnabled) {
             c.addView(ui.text(act.tr("OBD2 ist aus. Einschalten und Adapter wählen: Einstellungen › OBD2.",
-                "OBD2 is off. Switch on and choose the adapter: Settings › OBD2."), 14f, dim = true))
+                "OBD2 is off. Switch on and choose the adapter: Settings › OBD2."), 14f, dim = true),
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
             ui.button(c, act.tr("Mit Simulator ausprobieren", "Try with simulator")) {
                 settings.obdTransport = "mock"; settings.obdEnabled = true; ObdManager.start(); act.rerenderDash()
             }
         }
 
-        // the most important values as tiles, each with a graph of the last ~90 s
+        // the most important values as tiles (3 × 2, fits one screen), each with a graph of the last ~90 s
         val grid = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         col.addView(grid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(10) })
         val tiles = ArrayList<Tile>()
         val r0 = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
         grid.addView(r0, LinearLayout.LayoutParams(-1, -2))
-        tiles += tile(r0, true, act.tr("Drehzahl · 1/min", "Engine speed · rpm"), { v -> v[Pid.RPM] }, { "%.0f".format(it) })
-        tiles += tile(r0, false, act.tr("Leistung · kW (geschätzt)", "Power · kW (estimate)"),
-            { v -> ObdManager.fuel().powerKw(v) }, { "%.0f".format(it) }, { "≈ %.0f PS".format(it * 1.3595f) })
+        tiles += tile(r0, true, act.tr("Drehzahl", "Engine speed"), "1/min", { v -> v[Pid.RPM] }, { "%.0f".format(it) },
+            color = { if (it > 5500) Hue.CORAL else Hue.ORANGE })
+        tiles += tile(r0, false, act.tr("Leistung (geschätzt)", "Power (estimate)"), "kW",
+            { v -> ObdManager.fuel().powerKw(v) }, { "%.0f".format(it) }, { "≈ %.0f PS".format(it * 1.3595f) }, color = { Hue.PINK })
+        tiles += tile(r0, false, act.tr("Geschwindigkeit", "Speed"), "km/h", { v -> v[Pid.SPEED] }, { "%.0f".format(it) },
+            color = { Hue.BLUE })
         val r1 = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
         grid.addView(r1, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(10) })
-        tiles += tile(r1, true, act.tr("Geschwindigkeit · km/h", "Speed · km/h"), { v -> v[Pid.SPEED] }, { "%.0f".format(it) })
-        tiles += tile(r1, false, act.tr("Motorlast · %", "Engine load · %"), { v -> v[Pid.LOAD] }, { "%.0f".format(it) })
-        val r2 = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
-        grid.addView(r2, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(10) })
-        tiles += tile(r2, true, act.tr("Kühlmittel · °C", "Coolant · °C"), { v -> v[Pid.COOLANT] }, { "%.0f".format(it) })
-        tiles += tile(r2, false, act.tr("Batterie · V", "Battery · V"), { v -> v[Pid.VOLTAGE] }, { "%.1f".format(it) })
+        tiles += tile(r1, true, act.tr("Motorlast", "Engine load"), "%", { v -> v[Pid.LOAD] }, { "%.0f".format(it) },
+            color = { Hue.VIOLET })
+        tiles += tile(r1, false, act.tr("Kühlmittel", "Coolant"), "°C", { v -> v[Pid.COOLANT] }, { "%.0f".format(it) },
+            { act.tr(if (it < 60) "kalt" else if (it > 105) "heiß!" else "warm", if (it < 60) "cold" else if (it > 105) "hot!" else "warm") },
+            color = { if (it < 60) Hue.SKY else if (it > 105) Hue.CORAL else Hue.TEAL })
+        tiles += tile(r1, false, act.tr("Batterie", "Battery"), "V", { v -> v[Pid.VOLTAGE] }, { "%.1f".format(it) },
+            { act.tr(if (it < 12.2f) "schwach" else if (it > 15f) "zu hoch?" else if (it > 13.2f) "lädt" else "ok", if (it < 12.2f) "low" else if (it > 15f) "too high?" else if (it > 13.2f) "charging" else "ok") },
+            color = { if (it < 12.2f || it > 15f) Hue.CORAL else Hue.TEAL })
 
-        // the rest stays a compact row list
-        val rest = lp.card(col, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
+        // the rest: two columns of compact rows
+        val rest = lp.card(col, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(10) })
         lp.heading(rest, IconView.GAUGE, Hue.TEAL, act.tr("Weitere Werte", "More values"))
-        val moreGrid = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
-        rest.addView(moreGrid)
-        val cons = ui.row(moreGrid, act.tr("Verbrauch (Schätzung)", "Consumption (estimate)"), "—")
+        val cols = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
+        rest.addView(cols)
+        val left = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+        val right = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+        cols.addView(left, LinearLayout.LayoutParams(0, -2, 1f))
+        cols.addView(right, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = ui.dp(24) })
+        val cons = ui.row(left, act.tr("Verbrauch (Schätzung)", "Consumption (estimate)"), "—")
         val tiled = setOf(Pid.RPM, Pid.SPEED, Pid.LOAD, Pid.COOLANT, Pid.VOLTAGE)   // these are tiles now
         val rows = HashMap<Pid, TextView>()
 
-        val dtc = lp.card(col, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
+        val dtc = lp.card(col, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(10) })
         lp.heading(dtc, IconView.PIN, Hue.CORAL, act.tr("Fehlercodes", "Trouble codes"))
         val dtcList = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         dtc.addView(dtcList)
@@ -230,9 +262,16 @@ class DrivePages(private val lp: LauncherPages, private val act: BaseActivity) {
 
         var wasConnected = false
         updater = {
-            st.text = stateText(ObdManager.state) + if (ObdManager.detail.isNotEmpty()) " – ${ObdManager.detail}" else ""
+            val state = ObdManager.state
+            st.text = stateText(state) + if (ObdManager.detail.isNotEmpty()) " – ${ObdManager.detail}" else ""
+            (stDot.background as android.graphics.drawable.GradientDrawable).setColor(when (state) {
+                ObdSession.State.RUNNING -> Hue.TEAL
+                ObdSession.State.CONNECTING, ObdSession.State.INIT, ObdSession.State.RECONNECT_WAIT -> Hue.ORANGE
+                ObdSession.State.FAILED -> Hue.CORAL
+                else -> ui.p.textDim
+            })
             tr.text = when (settings.obdTransport) { "bt" -> "Bluetooth ${settings.obdAddress}"; "wifi" -> "WLAN ${settings.obdAddress}"; else -> act.tr("Simulator", "Simulator") } +
-                (ObdManager.session()?.let { if (it.queriesPerSecond > 0) " · %.1f Abfragen/s".format(it.queriesPerSecond) else "" } ?: "")
+                (ObdManager.session()?.let { if (it.queriesPerSecond > 0) " · %.0f/s".format(it.queriesPerSecond) else "" } ?: "")
             val v = ObdManager.values
             val connected = ObdManager.connected
             if (connected != wasConnected) {          // after a reconnect the old curves would mislead
@@ -241,14 +280,19 @@ class DrivePages(private val lp: LauncherPages, private val act: BaseActivity) {
             }
             for (t in tiles) {
                 val x = t.read(v)
-                if (x != null) { t.trend.add(x); t.graph.set(t.trend.series()) }
+                val color = if (x != null) t.color(x) else ui.p.textDim
+                if (x != null) t.trend.add(x)
+                val s = t.trend.series()
+                t.graph.set(s, color)
+                (t.dot.background as android.graphics.drawable.GradientDrawable).setColor(color)
                 t.value.text = if (x != null) t.fmt(x) else "—"
-                t.sub?.let { s -> s.text = if (x != null && t.subFmt != null) t.subFmt(x) else "" }
+                t.sub.text = if (x != null && t.subFmt != null) t.subFmt(x) else ""
+                t.range.text = if (s.size >= 2) "${t.fmt(s.min())} – ${t.fmt(s.max())}" else ""
             }
             for (p in Pid.entries) {
                 val value = v[p] ?: continue
                 if (p in tiled) continue
-                val tv = rows.getOrPut(p) { ui.row(moreGrid, p.label, "") }
+                val tv = rows.getOrPut(p) { ui.row(if ((rows.size + 1) % 2 == 0) right else left, p.label, "") }
                 tv.text = if (p == Pid.FUEL_RATE) "%.1f %s".format(value, p.unit) else "%.0f %s".format(value, p.unit)
             }
             val lph = ObdManager.fuel().litresPerHour(v)
@@ -335,14 +379,19 @@ class SparkView(ctx: Context) : View(ctx) {
 /** Trend graph of an OBD2 tile: filled area and line of the newest values, auto-scaled. */
 class TrendGraph(ctx: Context) : View(ctx) {
     private var pts: List<Float> = emptyList()
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f; strokeCap = Paint.Cap.ROUND }
+    private var color = Hue.TEAL
+    private val dp = ctx.resources.displayMetrics.density
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 2.5f * dp; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
     private val area = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val path = Path()
     private val fillPath = Path()
 
-    fun set(p: List<Float>) {
-        if (p == pts) return
-        pts = p
+    fun set(p: List<Float>, c: Int = color) {
+        if (p == pts && c == color) return
+        pts = p; color = c
         invalidate()
     }
 
@@ -351,18 +400,26 @@ class TrendGraph(ctx: Context) : View(ctx) {
         val lo = pts.min(); val hi = pts.max()
         val span = maxOf(hi - lo, 0.5f)          // a flat line still gets some room; never divide by zero
         val from = lo - span * 0.15f; val to = hi + span * 0.15f
+        val pad = line.strokeWidth                // the line and the end dot stay inside the view
+        val w = width - 2 * pad; val h = height - 2 * pad
         val n = pts.size
         path.reset(); fillPath.reset()
+        var lx = 0f; var ly = 0f
         for (i in 0 until n) {
-            val x = i.toFloat() / (n - 1) * width
-            val y = height - (pts[i] - from) / (to - from) * height
-            if (i == 0) { path.moveTo(x, y); fillPath.moveTo(x, height.toFloat()) } else path.lineTo(x, y)
+            val x = pad + i.toFloat() / (n - 1) * w
+            val y = pad + h - (pts[i] - from) / (to - from) * h
+            if (i == 0) { path.moveTo(x, y); fillPath.moveTo(x, height.toFloat()); fillPath.lineTo(x, y) }
+            else { path.lineTo(x, y); fillPath.lineTo(x, y) }
+            lx = x; ly = y
         }
-        fillPath.lineTo(width.toFloat(), height.toFloat()); fillPath.lineTo(0f, height.toFloat())
-        area.color = (Hue.TEAL and 0x00FFFFFF.toInt()) or (0x2E shl 24)
-        line.color = if (Night.isNight) 0xFF5EEAD4.toInt() else Hue.TEAL
+        fillPath.lineTo(lx, height.toFloat()); fillPath.close()
+        val rgb = color and 0x00FFFFFF
+        area.shader = android.graphics.LinearGradient(0f, 0f, 0f, height.toFloat(),
+            rgb or (0x66 shl 24), rgb, android.graphics.Shader.TileMode.CLAMP)
+        line.color = color; dot.color = color
         c.drawPath(fillPath, area)
         c.drawPath(path, line)
+        c.drawCircle(lx, ly, 3.5f * dp, dot)
     }
 }
 

@@ -3,6 +3,16 @@
 Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
 Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
 
+## [0.10.1] – 17.12.2026 (Pre-Release)
+
+**OBD2-Seite schöner, Batteriespannung genauer**
+- Kacheln 3 × 2 in gleicher Höhe, passen auf einen Bildschirm: farbiger Punkt, Großzahl mit Einheit,
+  Min–Max der letzten ~90 s, Graph mit Farbverlauf und Endpunkt. Farben je Wert; Kühlmittel kalt/warm/heiß,
+  Batterie schwach/ok/lädt/„zu hoch?" färben die Kachel.
+- Statuszeile kompakt mit farbigem Zustandspunkt; „Weitere Werte" zweispaltig.
+- Batterie: wenn das Steuergerät PID 42 (Modulspannung) meldet, wird diese gelesen statt `ATRV`
+  (misst der Adapter selbst; billige Adapter zeigen 1–2 V zu viel, Paul sah 16 V). Fallback `ATRV`.
+
 ## [0.10.0] – 17.12.2026 (Pre-Release)
 
 **OBD2-Seite: Kacheln mit Graphen statt nur einer Liste**

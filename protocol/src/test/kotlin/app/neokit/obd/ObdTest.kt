@@ -17,6 +17,8 @@ class ElmParserTest {
         assertEquals(50f, ElmParser.value(Pid.COOLANT, ElmParser.data("41 05 5A", 0x41, 0x05)!!))
         assertEquals(12.34f, ElmParser.value(Pid.MAF, ElmParser.data("41 10 04 D2", 0x41, 0x10)!!)!!, 0.001f)
         assertEquals(12.6f, ElmParser.voltage("12.6V"))
+        assertEquals(14.2f, ElmParser.moduleVoltage(ElmParser.data("41 42 37 78", 0x41, 0x42)!!)!!, 0.001f)   // 0x3778 = 14200 mV
+        assertNull(ElmParser.moduleVoltage(intArrayOf(0xFF, 0xFF)))   // 65.5 V is garbage
         assertEquals("NO DATA", ElmParser.error("NO DATA"))
         assertEquals("?", ElmParser.error("?"))
         assertNull(ElmParser.error("41 0D 32"))

@@ -80,6 +80,9 @@ object ElmParser {
         }.getOrNull()
     }
 
+    /** PID 0142 control module voltage, (256A+B)/1000; the ECU measures it, more exact than the adapter. */
+    fun moduleVoltage(d: IntArray): Float? = if (d.size >= 2) ((d[0] * 256 + d[1]) / 1000f).takeIf { it in 5f..20f } else null
+
     /** "12.6V" → 12.6 */
     fun voltage(raw: String): Float? = Regex("(\\d{1,2}\\.\\d)\\s*V").find(raw.uppercase())?.groupValues?.get(1)?.toFloatOrNull()
 

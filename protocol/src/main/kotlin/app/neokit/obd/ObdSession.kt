@@ -24,6 +24,8 @@ class ObdSession(
 
     @Volatile var state = State.STOPPED; private set
     @Volatile var supported: Set<Pid> = emptySet(); private set
+    /** The ECU reports its supply voltage (PID 42): read that instead of the adapter's ATRV, cheap adapters read 1–2 V high. */
+    @Volatile var ecuVoltage = false; private set
     @Volatile var protocol = ""; private set
     @Volatile var queriesPerSecond = 0f; private set
     @Volatile var lastError = ""; private set
@@ -137,6 +139,7 @@ class ObdSession(
             ElmParser.data(cmd("01%02X".format(block)), 0x41, block)?.let { sup += ElmParser.supported(block, it) }
         }
         protocol = cmd("ATDPN").trim().removePrefix("A")
+        ecuVoltage = 0x42 in sup
         supported = Pid.entries.filter { it.code < 0 || it.code in sup }.toSet()
         listener.log("supported: ${supported.joinToString { it.name }} protocol=$protocol")
     }
@@ -153,10 +156,11 @@ class ObdSession(
             for (p in supported) {
                 if (!p.fast && !slow) continue
                 try {
-                    val r = cmd(p.cmd)
+                    val r = cmd(if (p == Pid.VOLTAGE && ecuVoltage) "0142" else p.cmd)
                     count++
                     timeouts = 0
-                    val v = if (p == Pid.VOLTAGE) ElmParser.voltage(r) else ElmParser.data(r, 0x41, p.code)?.let { ElmParser.value(p, it) }
+                    val v = if (p == Pid.VOLTAGE && ecuVoltage) (ElmParser.data(r, 0x41, 0x42)?.let { ElmParser.moduleVoltage(it) } ?: ElmParser.voltage(cmd("ATRV")))
+                        else if (p == Pid.VOLTAGE) ElmParser.voltage(r) else ElmParser.data(r, 0x41, p.code)?.let { ElmParser.value(p, it) }
                     if (v != null) values[p] = v
                     else if (ElmParser.error(r) == "UNABLE TO CONNECT") throw IOException("Zündung aus? (UNABLE TO CONNECT)")
                 } catch (e: ElmTimeout) {
