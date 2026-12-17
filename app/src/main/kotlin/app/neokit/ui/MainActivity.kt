@@ -97,6 +97,8 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
 
     fun showPage(i: Int) {
         val i2 = i.coerceIn(0, Pages.COUNT - 1)
+        // GlassDrive mode: page 0 is the phone's picture, which lives in its own activity
+        if (i2 == 0 && GdModes.glassdrive(this)) { GdService.openPage(this); return }
         if (i2 == page) return
         val old = page
         LauncherStats.measureSwitch(this)
@@ -199,7 +201,7 @@ class MainActivity : BaseActivity(), SurfaceHolder.Callback {
         // GlassDrive mode: this page is not the picture, the phone's stream is (GdModes owns that).
         if (GdModes.glassdrive(this)) {
             GdService.start(this)
-            GdService.openPage(this)
+            if (page == 0) GdService.openPage(this)   // not when the phone sent us to the launcher
         } else {
             LinkService.start(this, "activity")
         }

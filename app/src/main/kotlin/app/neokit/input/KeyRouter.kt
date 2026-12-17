@@ -116,14 +116,30 @@ object KeyRouter {
             // 12f: the assistant key goes to the phone while GlassDrive streams — the phone's
             // microphone listens and its audio answers (A2DP to the radio). Otherwise the old
             // dongle path (Cmd.SIRI) stays.
-            KeyAction.VOICE -> {
+            // GlassDrive streams: steering-wheel keys belong to the phone (music, assistant, back),
+            // the dongle path does not exist in this mode
+            else -> {
                 val gd = GdService.instance
-                if (gd?.state == GdService.State.STREAMING) gd.sendKey(KeyEvent.KEYCODE_VOICE_ASSIST, GdWire.KEY_UP)
-                else action.commands.forEach { service?.sendCommand(it) }
+                val code = phoneKey(action)
+                if (gd?.state == GdService.State.STREAMING && code != 0) {
+                    gd.sendKey(code, GdWire.KEY_DOWN); gd.sendKey(code, GdWire.KEY_UP)
+                } else action.commands.forEach { service?.sendCommand(it) }
             }
-            else -> action.commands.forEach { service?.sendCommand(it) }
         }
         return true
+    }
+
+    /** The Android key a GlassDrive phone understands for [a]; 0 = none. */
+    fun phoneKey(a: KeyAction): Int = when (a) {
+        KeyAction.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
+        KeyAction.PREV -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+        KeyAction.PLAY_PAUSE -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        KeyAction.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
+        KeyAction.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
+        KeyAction.VOICE -> KeyEvent.KEYCODE_VOICE_ASSIST
+        KeyAction.HOME -> KeyEvent.KEYCODE_HOME
+        KeyAction.BACK -> KeyEvent.KEYCODE_BACK
+        else -> 0
     }
 
     fun handleKeyEvent(ev: KeyEvent): Boolean {

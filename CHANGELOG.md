@@ -3,6 +3,15 @@
 Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
 Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
 
+## [0.7.0] – 17.12.2026 (Pre-Release: wartet auf Pauls Radio-Bestätigung)
+
+**GlassDrive besser eingebunden**
+- Radio-Knopf in GlassDrive (Handy ≥ 2.6.0) öffnet den NeoKit-Launcher; der Stream läuft weiter.
+- Im GlassDrive-Modus heißt der erste Tab „GlassDrive“ und führt zurück zum Handy-Bild
+  (vorher: leere Android-Auto-Seite).
+- Lenkradtasten (Weiter, Zurück, Play/Pause, Home, Zurück-Taste) gehen ans Handy, solange GlassDrive
+  streamt; vorher landeten sie beim nicht vorhandenen Dongle.
+
 ## [0.6.9] – 17.12.2026 (Pre-Release: wartet auf Pauls Radio-Bestätigung)
 
 **OBD2: drei Fehler aus Pauls Diagnose (Issue #1)**

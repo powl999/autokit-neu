@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import app.neokit.ui.MainActivity
 import android.content.pm.ServiceInfo
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -285,7 +286,16 @@ class GdService : Service(), GdRadioSession.Listener {
     }
 
     override fun onControl(s: GdRadioSession, m: Map<String, String>) {
-        main.post { controlListeners.toList().forEach { it(m) } }
+        main.post {
+            // the phone's "radio" button (like AA's exit button): show NeoKit's own launcher
+            // (speed, apps, sound); the stream keeps running and comes back with page 0
+            if (m["t"] == "radioHome") runCatching {
+                startActivity(Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    .putExtra(MainActivity.EXTRA_PAGE, 1))
+            }.onFailure { AppLog.w("gd", "radio home failed", it) }
+            controlListeners.toList().forEach { it(m) }
+        }
     }
 
     override fun onClosed(s: GdRadioSession, reason: String) {

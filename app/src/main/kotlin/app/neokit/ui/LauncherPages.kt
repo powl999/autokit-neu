@@ -18,6 +18,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import android.view.View.MeasureSpec
+import app.neokit.glassdrive.GdModes
 import app.neokit.NeoKitApp
 import app.neokit.R
 import app.neokit.core.AppCatalog
@@ -242,7 +243,9 @@ class LauncherPages(private val act: BaseActivity, private val onPage: (Int) -> 
                 val t = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
                 val ic = IconView(act, icon, p.text, 24)
                 t.addView(ic)
-                val lb = ui.text(act.getString(title), 12f, bold = true).apply { gravity = Gravity.CENTER }
+                // GlassDrive mode: the first tab is the phone's picture, named after it
+                val name = if (i == 0 && GdModes.glassdrive(act)) "GlassDrive" else act.getString(title)
+                val lb = ui.text(name, 12f, bold = true).apply { gravity = Gravity.CENTER }
                 t.addView(lb)
                 t.minimumHeight = ui.dp(58)
                 t.setOnClickListener { onPage(i) }
