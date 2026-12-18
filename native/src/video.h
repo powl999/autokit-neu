@@ -31,7 +31,7 @@ private:
     bool createCodec(int w, int h);
     void destroyCodec();
     void outputLoop(AMediaCodec* codec);
-    bool queue(const uint8_t* data, size_t len);
+    bool queue(const uint8_t* data, size_t len, int64_t waitUs = 20000);
     void submitNow(const uint8_t* data, size_t len, int w, int h, uint32_t ptsMs);
     void feedLoop();
 

@@ -3,6 +3,11 @@
 Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
 Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
 
+## [0.10.3] – 18.12.2026 (Pre-Release)
+
+- Dongle-Bild: keine Artefakte mehr nach verlorenen Bildern (letztes gutes Bild bleibt stehen bis zum nächsten Vollbild); Decoder bekommt mehr Zeit, ohne das USB-Lesen zu bremsen.
+- PC-Werkzeug `tools/pc/analyze.py` misst Tap→Bild-Latenz und Ton-Aussetzer.
+
 ## [0.10.2] – 18.12.2026 (Pre-Release)
 
 - Dongle-Bild: USB-Lesen wartet nie mehr auf den Video-Decoder (eigener Decoder-Thread, Warteschlange max. 6 Bilder, Rückstand wird bis zum nächsten Keyframe verworfen). Behebt wachsende Verzögerung von Bild, Touch und Ton (bis 20 s).

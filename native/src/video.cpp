@@ -167,8 +167,8 @@ void VideoDecoder::destroyCodec() {
     codec_ = nullptr;
 }
 
-bool VideoDecoder::queue(const uint8_t* data, size_t len) {
-    ssize_t idx = AMediaCodec_dequeueInputBuffer(codec_, 20000);
+bool VideoDecoder::queue(const uint8_t* data, size_t len, int64_t waitUs) {
+    ssize_t idx = AMediaCodec_dequeueInputBuffer(codec_, waitUs);
     if (idx < 0) return false;
     size_t cap = 0;
     uint8_t* buf = AMediaCodec_getInputBuffer(codec_, size_t(idx), &cap);
@@ -259,14 +259,17 @@ void VideoDecoder::submitNow(const uint8_t* data, size_t len, int w, int h, uint
         requestKey();
         return;
     }
-    if (queue(data, len)) {
+    // own feeder thread: waiting here no longer stalls USB reading (18.12. artifacts: a frame was dropped after 20 ms and decoding went on)
+    if (queue(data, len, 150000)) {
         waitKey_ = false;
         consecutiveErrors_ = 0;
     } else {
         stats().add(S_VIDEO_DROPPED, 1);
-        // a lost reference frame corrupts until the next IDR: ask for one, keep decoding meanwhile
+        // a lost reference frame would corrupt the picture until the next IDR: hold the last good
+        // picture instead (skip to the key frame) and ask for one
+        waitKey_ = true;
         requestKey();
-        if (++consecutiveErrors_ >= 30) {
+        if (++consecutiveErrors_ >= 10) {
             LOGW("video: decoder stuck, recreating");
             if (ev_) ev_(EV_DECODER_ERROR, consecutiveErrors_, 0, "stuck");
             destroyCodec();
