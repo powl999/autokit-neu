@@ -13,8 +13,8 @@ android {
         applicationId = "app.neokit"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "0.10.1"
+        versionCode = 18
+        versionName = "0.10.2"
         ndk {
             // radios often run 32-bit userland even on 64-bit SoCs
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")

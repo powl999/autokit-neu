@@ -5,6 +5,8 @@
 #include <media/NdkMediaCodec.h>
 
 #include <atomic>
+#include <condition_variable>
+#include <deque>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -30,6 +32,18 @@ private:
     void destroyCodec();
     void outputLoop(AMediaCodec* codec);
     bool queue(const uint8_t* data, size_t len);
+    void submitNow(const uint8_t* data, size_t len, int w, int h, uint32_t ptsMs);
+    void feedLoop();
+
+    // The USB reader only hands frames over; a feeder thread waits for the decoder. A backlog
+    // beyond kMaxQueued is thrown away up to the next key frame, so latency can never pile up.
+    struct Frame { std::vector<uint8_t> data; int w, h; uint32_t pts; };
+    static constexpr size_t kMaxQueued = 6;
+    std::mutex qmu_;
+    std::condition_variable qcv_;
+    std::deque<Frame> q_;
+    std::thread feeder_;
+    bool dropUntilKey_ = false;
     void requestKey();
 
     std::mutex mu_;

@@ -3,6 +3,10 @@
 Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
 Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
 
+## [0.10.2] – 18.12.2026 (Pre-Release)
+
+- Dongle-Bild: USB-Lesen wartet nie mehr auf den Video-Decoder (eigener Decoder-Thread, Warteschlange max. 6 Bilder, Rückstand wird bis zum nächsten Keyframe verworfen). Behebt wachsende Verzögerung von Bild, Touch und Ton (bis 20 s).
+
 ## [0.10.1] – 17.12.2026 (Pre-Release)
 
 **OBD2-Seite schöner, Batteriespannung genauer**

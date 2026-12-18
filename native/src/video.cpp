@@ -81,6 +81,7 @@ void VideoDecoder::setSurface(ANativeWindow* window) {
 }
 
 void VideoDecoder::reset() {
+    { std::lock_guard<std::mutex> q(qmu_); q_.clear(); dropUntilKey_ = false; }
     std::lock_guard<std::mutex> l(mu_);
     destroyCodec();
     keyCache_.clear();
@@ -184,7 +185,43 @@ bool VideoDecoder::queue(const uint8_t* data, size_t len) {
     return true;
 }
 
+// Called on the USB reader thread: never waits for the decoder (18.12.: a busy MT8163 decoder held the
+// reader up to 20 ms per frame, the dongle buffered meanwhile, picture and sound ended up 20 s behind).
 void VideoDecoder::submit(const uint8_t* data, size_t len, int w, int h, uint32_t ptsMs) {
+    bool idr, sps;
+    nalTypes(data, len, &idr, &sps);
+    bool askKey = false;
+    {
+        std::lock_guard<std::mutex> l(qmu_);
+        if (!feeder_.joinable()) feeder_ = std::thread([this] { feedLoop(); });
+        if (idr) dropUntilKey_ = false;
+        if (!dropUntilKey_ && q_.size() >= kMaxQueued) {
+            LOGW("video: decoder %u frames behind, dropping to the next key frame", unsigned(q_.size()));
+            stats().add(S_VIDEO_DROPPED, int64_t(q_.size()));
+            q_.clear();
+            if (!idr) { dropUntilKey_ = true; askKey = true; }
+        }
+        if (dropUntilKey_) stats().add(S_VIDEO_DROPPED, 1);
+        else q_.push_back(Frame{std::vector<uint8_t>(data, data + len), w, h, ptsMs});
+    }
+    if (askKey) { std::lock_guard<std::mutex> l(mu_); requestKey(); }
+    else qcv_.notify_one();
+}
+
+void VideoDecoder::feedLoop() {
+    for (;;) {
+        Frame f;
+        {
+            std::unique_lock<std::mutex> l(qmu_);
+            qcv_.wait(l, [this] { return !q_.empty(); });
+            f = std::move(q_.front());
+            q_.pop_front();
+        }
+        submitNow(f.data.data(), f.data.size(), f.w, f.h, f.pts);
+    }
+}
+
+void VideoDecoder::submitNow(const uint8_t* data, size_t len, int w, int h, uint32_t ptsMs) {
     stats().add(S_VIDEO_IN, 1);
     stats().add(S_VIDEO_BYTES, int64_t(len));
     bool idr, sps;
