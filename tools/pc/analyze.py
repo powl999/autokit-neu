@@ -104,4 +104,5 @@ if taps and video:
         if hit is None:
             print("tap at %d ms: no picture change" % down)
         else:
-            print("tap at %d ms: picture changed after %d ms (frame %d)" % (down, video[hit][0] - down, hit))
+            burst = sum(1 for ms, _ in video if video[hit][0] <= ms < video[hit][0] + 500)
+            print("tap at %d ms: picture changed after %d ms (frame %d), %d frames in the next 500 ms" % (down, video[hit][0] - down, hit, burst))
