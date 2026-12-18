@@ -3,6 +3,10 @@
 Alle Änderungen in chronologischer Reihenfolge, neueste zuerst. Format orientiert sich an
 Keep a Changelog; Versionen nach SemVer (`major.minor.patch`).
 
+## 0.10.4 (19.12.2026)
+
+- Musik im Dongle-Betrieb nicht mehr dauerhaft leise: Navi-Ducking nur noch, solange wirklich Navi-Ton ankommt (der Dongle meldete naviStart ohne Stop).
+
 ## [0.10.3] – 18.12.2026 (Pre-Release)
 
 - Dongle-Bild: keine Artefakte mehr nach verlorenen Bildern (letztes gutes Bild bleibt stehen bis zum nächsten Vollbild); Decoder bekommt mehr Zeit, ohne das USB-Lesen zu bremsen.

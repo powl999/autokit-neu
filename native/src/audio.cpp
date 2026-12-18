@@ -120,8 +120,11 @@ float AudioEngine::targetGain(int role) const {
         auto busy = [&](int r) {
             return roles_[r].active.load() || t - roles_[r].lastDataUs.load() < 300000;
         };
+        // 19.12.: a dongle may announce naviStart and never stop it (GlassDrive opened its guidance
+        // channel at setup): the music stayed at 30 % for the whole drive. Duck only while sound arrives.
+        auto speaking = [&](int r) { return t - roles_[r].lastDataUs.load() < 300000; };
         if (busy(R_CALL)) g = 0.f;
-        else if (busy(R_NAVI) || busy(R_ASSISTANT) || busy(R_ALERT)) g *= duck_;
+        else if (speaking(R_NAVI) || speaking(R_ASSISTANT) || speaking(R_ALERT)) g *= duck_;
     }
     return g;
 }
