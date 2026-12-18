@@ -368,6 +368,15 @@ def handle_cmd_file(cmd_file, d, rec, state):
             for act in (1, 0):
                 d.write(msg(23, struct.pack("<ffII", x, y, act, 0)))
                 time.sleep(0.08)
+        elif parts[0] == "hold" and len(parts) == 4:   # long press: hold x y ms
+            x, y = int(parts[1]) * 10000 // vw, int(parts[2]) * 10000 // vh
+            d.write(msg(5, struct.pack("<4I", 14, x, y, 0)))
+            time.sleep(int(parts[3]) / 1000)
+            d.write(msg(5, struct.pack("<4I", 16, x, y, 0)))
+        elif parts[0] == "snap" and len(parts) == 2:   # remember the frame number; decode afterwards
+            with open(os.path.join(rec.out, "snaps.txt"), "a") as f:
+                f.write("%s %d\n" % (parts[1], state["frames"]))
+            rec.say("snap %s at frame %d" % (parts[1], state["frames"]))
         elif parts[0] == "cmd" and len(parts) == 2:
             d.write(command(int(parts[1])))
         elif parts[0] == "night" and len(parts) == 2:
