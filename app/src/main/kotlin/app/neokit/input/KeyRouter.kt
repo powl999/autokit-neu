@@ -139,6 +139,13 @@ object KeyRouter {
         KeyAction.VOICE -> KeyEvent.KEYCODE_VOICE_ASSIST
         KeyAction.HOME -> KeyEvent.KEYCODE_HOME
         KeyAction.BACK -> KeyEvent.KEYCODE_BACK
+        // the rotary knob (13e): GlassDrive steps pages with LEFT/RIGHT, selects with CENTER,
+        // turns the media volume with UP/DOWN
+        KeyAction.LEFT -> KeyEvent.KEYCODE_DPAD_LEFT
+        KeyAction.RIGHT -> KeyEvent.KEYCODE_DPAD_RIGHT
+        KeyAction.UP -> KeyEvent.KEYCODE_DPAD_UP
+        KeyAction.DOWN -> KeyEvent.KEYCODE_DPAD_DOWN
+        KeyAction.SELECT -> KeyEvent.KEYCODE_DPAD_CENTER
         else -> 0
     }
 
