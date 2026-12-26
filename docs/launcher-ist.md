@@ -2,7 +2,7 @@
 
 Gelesen: `ui/MainActivity.kt`, `ui/LauncherPages.kt`, `ui/Playful.kt`, `ui/Glass.kt`, `core/AppCatalog.kt`,
 `core/GpsMeter.kt`, `core/Settings.kt`, `input/KeyRouter.kt`. Radio laut Diagnose-Export im Projektordner
-(`neokit-diagnose-20261212-211255_021325.txt`): MT8163, 4 Kerne 1,5 GHz, 4 GB, **API 28** (ROM meldet „13“),
+(`docs/diagnose/neokit-diagnose-20261212-211255_021325.txt`): MT8163, 4 Kerne 1,5 GHz, 4 GB, **API 28** (ROM meldet „13“),
 nur 32-Bit (armeabi-v7a), 1280×720 @160 dpi, Statusleiste oben 60 px, Decoder `OMX.MTK.VIDEO.DECODER.AVC`.
 
 ## Aufbau
